@@ -25,7 +25,7 @@ function exportCsv(headers,rows) {
 }
 export async function render(ctx) {
  const {root,db,role}=ctx
- if(!['admin','finance'].includes(role)){root.textContent='لا تملك صلاحية الوصول للحسابات.';return}
+ if(!['admin','manager','finance'].includes(role)){root.textContent='لا تملك صلاحية الوصول للحسابات.';return}
  let farmer='',tab='orders',outstanding=false,selected='',editing=false,error=''
  let farmers,orders,receipts,events,currency,paymentId
  async function reload() {
@@ -49,7 +49,7 @@ export async function render(ctx) {
   ${sums.unpriced?'<p>توجد طلبات بانتظار التسعير. الرصيد المعروض مؤقت.</p>':''}
   <p><button data-act="new">تسجيل دفعة</button> <button data-act="csv">تصدير سجل الدفعات CSV</button></p>
   <div role="group" aria-label="عرض الحسابات">${Object.entries({orders:'أرصدة الطلبات',payments:'سجل الدفعات',checks:'الشيكات المستحقة',history:'سجل التعديلات'}).map(([k,v])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${v}</button>`).join(' ')}</div>
-  <div id="finBody"></div><div id="finForm"></div><p id="finError" role="alert"></p></section>`
+  <div id="finForm"></div><div id="finBody"></div><p id="finError" role="alert"></p></section>`
   root.querySelector('#finFarmer').value=farmer
   root.querySelector('#finFarmer').onchange=e=>{farmer=e.target.value;selected='';editing=false;paint()}
   const body=root.querySelector('#finBody')
