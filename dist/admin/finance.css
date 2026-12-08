@@ -1,0 +1,7 @@
+.finance-pane {max-width:78rem;margin-inline:auto}.finance-pane h1,.finance-pane h2{line-height:1.35}
+.finance-pane dl{background:#fff;border:1px solid #d5dfd1;border-radius:12px;padding:1rem 1.4rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem 1rem}
+.finance-pane dd{margin:0;font-weight:bold;overflow-wrap:anywhere}.finance-pane [role=group]{display:flex;gap:.45rem;flex-wrap:wrap;margin-block:1rem}
+.finance-pane [aria-pressed=false]{background:white;color:#24533b}.finance-pane table{width:100%;text-align:start;margin-top:.8rem}.finance-pane th,.finance-pane td{text-align:start}
+.finance-pane form{display:grid;align-items:end;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem;background:white;padding:1.25rem;border-radius:12px;margin-block:1rem}
+.finance-pane form label{display:grid;gap:.35rem}.finance-pane fieldset{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.75rem;border:1px solid #c7d4c3}
+.finance-pane fieldset[hidden]{display:none}.finance-pane #finError:not(:empty){color:#872c22;padding:1rem;background:#fff2e9}

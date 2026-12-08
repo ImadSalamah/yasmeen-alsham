@@ -1,0 +1,1 @@
+CREATE TABLE profiles(id TEXT PRIMARY KEY, display_name TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','manager','staff','finance')), active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)));

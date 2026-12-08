@@ -1,0 +1,118 @@
+import {minorUnits,displayAmount,accountTotals} from './finance-money.mjs'
+const css=document.createElement('link')
+css.rel='stylesheet';css.href='/admin/finance.css';document.head.append(css)
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const methods={cash:'نقدي',transfer:'تحويل بنكي',check:'شيك',other:'أخرى'}
+const statuses={received:'مستلم',deposited:'مودع',cleared:'محصّل',bounced:'مرتجع',cancelled:'ملغى'}
+const payStates={paid:'مدفوع',partial:'مدفوع جزئياً',unpaid:'غير مدفوع',unpriced:'غير مسعّر',credit:'رصيد دائن'}
+const options=map=>Object.entries(map).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Hebron'}).format(new Date())
+const table=(headers,rows)=>rows.length?`<div style="overflow:auto"><table><thead><tr>${headers.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:'<p>لا توجد سجلات مطابقة.</p>'
+async function readAll(db,query) {
+ const rows=[]
+ for(let offset=0;;) {
+  const page=await db(query+'&limit=250&offset='+offset)
+  rows.push(...page)
+  if(page.length<250)return rows
+  offset+=page.length
+ }
+}
+function exportCsv(headers,rows) {
+ const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"'
+ const blob=new Blob(['\ufeff'+[headers,...rows].map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
+ const url=URL.createObjectURL(blob),a=document.createElement('a')
+ a.href=url;a.download='nursery-statement.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+export async function render(ctx) {
+ const {root,db,role}=ctx
+ if(!['admin','finance'].includes(role)){root.textContent='لا تملك صلاحية الوصول للحسابات.';return}
+ let farmer='',tab='orders',outstanding=false,selected='',editing=false,error=''
+ let farmers,orders,receipts,events,currency,paymentId
+ async function reload() {
+  const data=await Promise.all([
+   readAll(db,'farmers?select=id,full_name&order=id'),readAll(db,'finance_order_balances?select=*&order=order_number.desc'),
+   readAll(db,'finance_payment_register?select=*&order=paid_on.desc,id'),readAll(db,'finance_events?select=*&order=id.desc'),
+   db('finance_settings?select=currency')])
+  ;[farmers,orders,receipts,events]=data
+  currency=data[4][0].currency
+ }
+ const money=v=>displayAmount(v,currency)
+ const farmerName=id=>farmers.find(f=>f.id===id)?.full_name??''
+ const orderNo=id=>orders.find(o=>o.order_id===id)?.order_number??'دفعة على الحساب'
+ const farmerOptions=()=>options(Object.fromEntries(farmers.map(f=>[f.id,f.full_name])))
+ function paint() {
+  const fs=orders.filter(o=>!farmer||o.farmer_id===farmer),ps=receipts.filter(p=>!farmer||p.farmer_id===farmer)
+  const sums=accountTotals(fs,ps)
+  const checks=ps.filter(p=>p.method==='check'&&!p.voided_at&&['received','deposited'].includes(p.check_status)).sort((a,b)=>a.check_due.localeCompare(b.check_due))
+  root.innerHTML=`<section class="finance-pane"><h1>الحسابات والتحصيل</h1><label>كشف حساب المزارع <select id="finFarmer"><option value="">جميع المزارعين</option>${farmerOptions()}</select></label>
+  <dl><dt>قيمة الطلبات المسعّرة</dt><dd>${money(sums.due)}</dd><dt>المبلغ المحصّل</dt><dd>${money(sums.received)}</dd><dt>شيكات قيد التحصيل</dt><dd>${money(sums.pending)}</dd><dt>صافي الرصيد للطلبات المسعّرة بعد جميع الدفعات</dt><dd>${money(sums.balance)}</dd></dl>
+  ${sums.unpriced?'<p>توجد طلبات بانتظار التسعير. الرصيد المعروض مؤقت.</p>':''}
+  <p><button data-act="new">تسجيل دفعة</button> <button data-act="csv">تصدير سجل الدفعات CSV</button></p>
+  <div role="group" aria-label="عرض الحسابات">${Object.entries({orders:'أرصدة الطلبات',payments:'سجل الدفعات',checks:'الشيكات المستحقة',history:'سجل التعديلات'}).map(([k,v])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${v}</button>`).join(' ')}</div>
+  <div id="finBody"></div><div id="finForm"></div><p id="finError" role="alert"></p></section>`
+  root.querySelector('#finFarmer').value=farmer
+  root.querySelector('#finFarmer').onchange=e=>{farmer=e.target.value;selected='';editing=false;paint()}
+  const body=root.querySelector('#finBody')
+  if(tab==='orders'){
+   body.innerHTML='<label><input id="finDue" type="checkbox"> الطلبات ذات الرصيد المستحق فقط</label>'+table(['رقم الطلب','المزارع','الإجمالي','المحصّل','المتبقي','الحالة'],fs.filter(o=>!outstanding||(o.order_status!=='cancelled'&&o.balance_minor!=null&&BigInt(o.balance_minor)>0n)).map(o=>[esc(o.order_number),esc(farmerName(o.farmer_id)),money(o.total_minor),money(o.received_minor),money(o.balance_minor),o.order_status==='cancelled'?'طلب ملغى':payStates[o.payment_status]]))
+   root.querySelector('#finDue').checked=outstanding;root.querySelector('#finDue').onchange=e=>{outstanding=e.target.checked;paint()}
+  }else if(tab==='history'){
+   body.innerHTML=table(['التاريخ','الدفعة','الإجراء','الحالة السابقة','الحالة الجديدة','السبب','الموظف'],events.filter(e=>ps.some(p=>p.id===e.payment_id)).map(e=>[esc(new Date(e.at).toLocaleString('ar-PS',{timeZone:'Asia/Hebron'})),esc(e.payment_id),({recorded:'تسجيل',voided:'إبطال',check_status:'حالة الشيك'})[e.action],statuses[e.previous_status]??'—',statuses[e.new_status]??'—',esc(e.reason),esc(e.actor)]))
+  }else{
+   body.innerHTML=table(['المزارع','الطلب','التاريخ','المبلغ','الطريقة','الحالة',''],(tab==='checks'?checks:ps).map(p=>[esc(farmerName(p.farmer_id)),esc(orderNo(p.order_id)),esc(tab==='checks'?p.check_due:p.paid_on),money(p.amount_minor),methods[p.method],p.voided_at?'مبطلة':statuses[p.check_status]??'محصّل',`<button data-id="${esc(p.id)}">تفاصيل</button>`]))
+  }
+  root.querySelector('#finError').textContent=error
+  root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;selected='';editing=false;paint()})
+  root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{selected=b.dataset.id;editing=false;paint()})
+  root.querySelector('[data-act="new"]').onclick=()=>{editing=true;selected='';paymentId=crypto.randomUUID();paint()}
+  root.querySelector('[data-act="csv"]').onclick=()=>exportCsv(['المزارع','رقم العملية','الطلب','التاريخ','الطريقة','المبلغ بوحدة العملة الصغرى','المحصّل بوحدة العملة الصغرى','المعلّق بوحدة العملة الصغرى','العملة'],ps.map(p=>[farmerName(p.farmer_id),p.id,orderNo(p.order_id),p.paid_on,methods[p.method],p.amount_minor,p.collected_minor,p.pending_minor,currency]))
+  if(editing) paymentForm()
+  else if(selected)detail(ps.find(p=>p.id===selected))
+ }
+ function submit(form,createRequest){
+  form.onsubmit=async e=>{
+   e.preventDefault()
+   const button=form.querySelector('button[type=submit]')
+   if(button.disabled)return
+   button.disabled=true;error=''
+   try{
+    const [fn,body]=createRequest(new FormData(form))
+    await db('rpc/'+fn,{method:'POST',body});editing=false;selected=''
+    await reload();paint()
+   }catch(err){error=err.message||'تعذّر حفظ العملية.';root.querySelector('#finError').textContent=error;button.disabled=false}
+  }
+ }
+ function paymentForm(){
+  const host=root.querySelector('#finForm')
+  host.innerHTML=`<h2>تسجيل دفعة</h2><form><label>المزارع <select name="farmer" required><option value="">اختر المزارع</option>${farmerOptions()}</select></label>
+  <label>الطلب <select name="order"></select></label><label>المبلغ (${esc(currency)}) <input name="amount" inputmode="decimal" required></label>
+  <label>التاريخ <input name="date" type="date" max="${today()}" value="${today()}" required></label><label>الطريقة <select name="method">${options(methods)}</select></label>
+  <fieldset hidden disabled><legend>بيانات الشيك</legend><label>رقم الشيك <input name="number" maxlength="100" required></label><label>البنك <input name="bank" maxlength="160"></label>
+  <label>تاريخ الإصدار <input type="date" name="issued" required></label><label>الاستحقاق <input type="date" name="due" required></label></fieldset>
+  <label>ملاحظات <textarea name="notes" maxlength="2000"></textarea></label><button type="submit">حفظ الدفعة</button> <button type="button">إغلاق</button></form>`
+  const form=host.querySelector('form'),fields=form.elements
+  fields.farmer.value=farmer
+  const orderOptions=()=>{fields.order.innerHTML='<option value="">على الحساب</option>'+options(Object.fromEntries(orders.filter(o=>o.farmer_id===fields.farmer.value&&o.order_status!=='cancelled').map(o=>[o.order_id,'طلب '+o.order_number])))}
+  orderOptions();fields.farmer.onchange=orderOptions
+  fields.method.onchange=()=>{const fieldset=form.querySelector('fieldset');fieldset.hidden=fieldset.disabled=fields.method.value!=='check'}
+  form.querySelector('[type=button]').onclick=()=>{editing=false;paint()}
+  fields.farmer.focus()
+  submit(form,f=>['finance_record',{p_id:paymentId,p_farmer:f.get('farmer'),p_order:f.get('order')||null,p_amount:minorUnits(f.get('amount')),p_date:f.get('date'),p_method:f.get('method'),p_notes:f.get('notes'),p_check_number:f.get('number'),p_bank:f.get('bank'),p_issued:f.get('issued'),p_due:f.get('due')}])
+ }
+ function detail(p){
+  if(!p)return
+  const next=({received:['deposited','cleared','bounced','cancelled'],deposited:['cleared','bounced','cancelled'],bounced:['deposited']})[p.check_status]??[]
+  const host=root.querySelector('#finForm')
+  host.innerHTML=`<h2>تفاصيل الدفعة</h2><dl><dt>رقم الدفعة</dt><dd>${esc(p.id)}</dd><dt>المبلغ</dt><dd>${money(p.amount_minor)}</dd><dt>سُجّلت بواسطة</dt><dd>${esc(p.recorded_by)}</dd><dt>ملاحظات</dt><dd>${esc(p.notes)||'—'}</dd>
+  ${p.method==='check'?`<dt>رقم الشيك</dt><dd>${esc(p.check_number)}</dd><dt>البنك</dt><dd>${esc(p.bank)||'—'}</dd><dt>الإصدار / الاستحقاق</dt><dd>${esc(p.check_issued)} / ${esc(p.check_due)}</dd>`:''}
+  ${p.voided_at?`<dt>سبب الإبطال</dt><dd>${esc(p.void_reason)}</dd>`:''}</dl>
+  ${!p.voided_at&&next.length?`<form id="checkChange"><label>تحديث حالة الشيك <select name="next">${options(Object.fromEntries(next.map(k=>[k,statuses[k]])))}</select></label><label>تفاصيل الإجراء <input name="reason" maxlength="2000" required></label><button type="submit">حفظ الحالة</button></form>`:''}
+  ${!p.voided_at&&role==='admin'?'<form id="voidPayment"><label>سبب إبطال الدفعة <input name="reason" maxlength="2000" required></label><button type="submit">إبطال الدفعة</button></form>':''}`
+  if(host.querySelector('#checkChange'))submit(host.querySelector('#checkChange'),f=>['finance_update_check',{p_id:p.id,p_expected:p.check_status,p_next:f.get('next'),p_reason:f.get('reason')}])
+  if(host.querySelector('#voidPayment'))submit(host.querySelector('#voidPayment'),f=>{
+   if(!confirm('تأكيد إبطال الدفعة وإعادة حساب الرصيد؟'))throw Error('تم إلغاء الإجراء.')
+   return ['finance_void',{p_id:p.id,p_reason:f.get('reason')}]
+  })
+ }
+ await reload();paint()
+}

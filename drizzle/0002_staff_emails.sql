@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS staff_emails (
+  email TEXT PRIMARY KEY COLLATE NOCASE,
+  profile_id TEXT NOT NULL UNIQUE REFERENCES profiles(id)
+);

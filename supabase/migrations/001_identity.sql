@@ -1,0 +1,10 @@
+begin;
+create table public.profiles(id uuid primary key references auth.users(id), display_name text not null check(length(trim(display_name)) between 1 and 150),role text not null check(role in ('admin','manager','finance','staff')),active boolean not null default true);
+alter table public.profiles enable row level security;
+create function public.staff_role() returns text language sql stable security definer set search_path='' as $$ select role from public.profiles where id=auth.uid() and active $$;
+revoke all on function public.staff_role() from public,anon;
+grant execute on function public.staff_role() to authenticated;
+revoke all on public.profiles from anon,authenticated;
+grant select on public.profiles to authenticated;
+create policy staff_directory on public.profiles for select to authenticated using(public.staff_role() in ('admin','manager') or (id=auth.uid() and active));
+commit;
