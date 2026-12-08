@@ -71,7 +71,10 @@ export async function operations(req,env,user,table,url,b){
    }else if(name==='record_care'){
      const kind=str(b.p_kind,40,1);
      if(!['ري','تسميد','رش','فحص','عناية أخرى'].includes(kind))fail('نوع عناية غير صالح');
-     const details={key:id(b.p_id),item:b.p_item,kind,date:date(b.p_date),note:str(b.p_note,1000,1)};
+     const time=b.p_time??'';
+     if(time!==''&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))fail('ساعة العمل غير صالحة');
+     const material=str(b.p_material??'',120,kind==='تسميد'&&b.p_time!==undefined?1:0);
+     const details={key:id(b.p_id),item:b.p_item,kind,date:date(b.p_date),time,material,note:str(b.p_note??'',1000)};
      add("INSERT INTO audit_logs(order_id,actor_id,action,details) SELECT ?,?,'crop.care',? WHERE NOT EXISTS(SELECT 1 FROM audit_logs WHERE order_id=? AND action='crop.care' AND json_extract(details,'$.key')=?)",order,user.id,JSON.stringify(details),order,details.key);
    }else if(name==='set_production'){
      const values=[int(b.p_planted),int(b.p_lost),int(b.p_ready)];
