@@ -5,7 +5,7 @@ export function fail(status,message){throw Object.assign(new Error(message),{sta
 export async function read(env,user,table,url){
  if(!catalog.has(table)&&!operations.has(table)&&!finance.has(table))fail(404,'المسار غير موجود');
  if(!catalog.has(table)&&!user)fail(403,'الدخول مخصص للموظفين');
- if(finance.has(table)&&!['admin','finance'].includes(user?.role))fail(403,'صلاحية مالية مطلوبة');
+ if(finance.has(table)&&!['admin','manager','finance'].includes(user?.role))fail(403,'صلاحية مالية مطلوبة');
  const p=url.searchParams,filters=[],values=[];
  if(['gallery','products'].includes(table)&&(user?.role!=='admin'||p.get('published')==='eq.true'))filters.push('published=1');
  if(table==='profiles'&&!['admin','manager'].includes(user.role)){filters.push('id=?');values.push(user.id)}
