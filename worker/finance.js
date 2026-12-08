@@ -17,7 +17,7 @@ function day(v){
 const allowed={received:['deposited','cleared','bounced','cancelled'],deposited:['cleared','bounced','cancelled'],bounced:['deposited']}
 export async function finance(req,env,user,table,url,b){
  if(req.method!=='POST')reject(405,'العملية تتطلب طلب حفظ.')
- if(!user||!['finance','admin'].includes(user.role))reject(403,'لا تملك صلاحية إدارة الحسابات.')
+ if(!user||!['finance','manager','admin'].includes(user.role))reject(403,'لا تملك صلاحية إدارة الحسابات.')
  if(!b||typeof b!=='object'||Array.isArray(b))reject(400,'بيانات العملية غير صالحة.')
  const fn=table.replace(/^rpc\//,''),db=env.DB,p=db.prepare.bind(db),payment=id(b.p_id)
  if(fn==='finance_record'){
