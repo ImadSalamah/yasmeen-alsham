@@ -13,11 +13,10 @@ async function login(){
  app.innerHTML='<div class="workspace"><aside aria-label="تنقل الموظفين"></aside><section id="panel"></section></div>';
  const aside=app.querySelector('aside');
  for(const key of views[context.role]){const b=document.createElement('button');b.innerHTML=icon(key)+labels[key];b.onclick=()=>go(key);b.dataset.view=key;aside.append(b)}
- const out=document.createElement('button');out.textContent='تسجيل الخروج';out.onclick=()=>{window.top.location.href='/signout-with-chatgpt?return_to=%2F'};aside.append(out);
+ const out=document.createElement('button');out.textContent='تسجيل الخروج';out.onclick=async()=>{if((await fetch('/api/auth/logout',{method:'POST'})).ok)location.reload()};aside.append(out);
  await go('dashboard');
  }catch(error){
- app.innerHTML='<section class="login"><h1>دخول الموظفين</h1><p role="status"></p><a href="/signin-with-chatgpt?return_to=%2Fadmin%2F" target="_top">الدخول بحساب ChatGPT</a></section>';
- app.querySelector('p').textContent=error.message;
+ showLogin(false);
  }
 }
 async function go(view){
@@ -29,3 +28,20 @@ async function go(view){
  catch(e){root.textContent='تعذر عرض البيانات. '+e.message}
 }
 login();
+
+function showLogin(change){
+ app.innerHTML='<section class="login"><h1>'+(change?'تغيير كلمة السر المؤقتة':'دخول الموظفين')+'</h1><form>'+(change?'':'<label>اسم المستخدم<input name="username" dir="ltr" autocomplete="username" required></label>')+'<label>'+(change?'كلمة سر جديدة (10 أحرف على الأقل)':'كلمة السر')+'<input type="password" name="password" autocomplete="'+(change?'new-password':'current-password')+'" required></label><button>'+(change?'حفظ':'دخول')+'</button><p role="status"></p></form></section>';
+ const form=app.querySelector('form');
+ form.onsubmit=async event=>{
+   event.preventDefault();const button=form.querySelector('button');button.disabled=true;
+   try{
+     const response=await fetch('/api/auth/'+(change?'change':'login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+     const data=await response.json();
+     if(!response.ok)throw Error(data.message||'تعذّر تسجيل الدخول');
+     if(change){showLogin(false);app.querySelector('[role=status]').textContent='تم الحفظ. ادخل بكلمة السر الجديدة.'}
+     else if(data.change)showLogin(true);
+     else await login();
+   }catch(error){form.querySelector('p').textContent=error instanceof SyntaxError?'خدمة الدخول غير متاحة حاليًا':error.message}
+   finally{button.disabled=false}
+ };
+}
