@@ -1,7 +1,7 @@
 import {currentUser,db,upload} from '../api.js';
 const app=document.querySelector('#app');
 const labels={dashboard:'نظرة عامة',farmers:'المزارعون',orders:'لوحة الطلبات',schedule:'جدول التسليم',finance:'الحسابات والشيكات',content:'محتوى الموقع'};
-const views={admin:Object.keys(labels),manager:['dashboard','farmers','orders','schedule'],staff:['dashboard','orders','schedule'],finance:['dashboard','farmers','orders','finance']};
+const views={admin:Object.keys(labels),manager:['dashboard','farmers','orders','schedule','finance'],staff:['dashboard','orders','schedule'],finance:['dashboard','farmers','orders','finance']};
 const symbols={dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',farmers:'M16 20v-2a5 5 0 0 0-10 0v2 M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 13q5 1 5 7',orders:'M3 4h18v16H3z M9 4v16 M15 4v16',schedule:'M3 5h18v16H3z M7 2v6 M17 2v6 M3 11h18',finance:'M3 6h18v14H3z M3 9h18 M15 15h4',content:'M3 3h18v18H3z M4 18l6-7 4 4 3-3 4 5'};
 function icon(key){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+symbols[key]+'"/></svg>'}
 let context;
