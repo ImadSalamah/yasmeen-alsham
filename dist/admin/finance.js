@@ -4,7 +4,6 @@ css.rel='stylesheet';css.href='/admin/finance.css';document.head.append(css)
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const methods={cash:'نقدي',transfer:'تحويل بنكي',check:'شيك',other:'أخرى'}
 const statuses={received:'مستلم',deposited:'مودع',cleared:'محصّل',bounced:'مرتجع',cancelled:'ملغى'}
-const payStates={paid:'مدفوع',partial:'مدفوع جزئياً',unpaid:'غير مدفوع',unpriced:'غير مسعّر',credit:'رصيد دائن'}
 const options=map=>Object.entries(map).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('')
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Hebron'}).format(new Date())
 const table=(headers,rows)=>rows.length?`<div style="overflow:auto"><table><thead><tr>${headers.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:'<p>لا توجد سجلات مطابقة.</p>'
@@ -26,7 +25,7 @@ function exportCsv(headers,rows) {
 export async function render(ctx) {
  const {root,db,role}=ctx
  if(!['admin','manager','finance'].includes(role)){root.textContent='لا تملك صلاحية الوصول للحسابات.';return}
- let farmer='',tab='orders',outstanding=false,selected='',editing=false,error=''
+ let farmer='',tab='statement',selected='',editing=false,error=''
  let farmers,orders,receipts,events,currency,paymentId,orderLabels,cropsByOrder
  async function reload() {
   const data=await Promise.all([
@@ -34,7 +33,7 @@ export async function render(ctx) {
    readAll(db,'finance_payment_register?select=*&order=paid_on.desc,id'),readAll(db,'finance_events?select=*&order=id.desc'),
    db('finance_settings?select=currency'),readAll(db,'order_items?select=order_id,crop,requested,unit&order=id')])
   ;[farmers,orders,receipts,events]=data
-  currency=data[4][0].currency
+  currency=data[4]?.[0]?.currency || 'ILS'
   const lines=new Map()
   for(const item of data[5]){
    if(!lines.has(item.order_id))lines.set(item.order_id,[])
@@ -47,6 +46,7 @@ export async function render(ctx) {
   }))
  }
  const money=v=>displayAmount(v,currency)
+ const balanceLabel=value=>value===0n?'مسدّد':money(value<0n?-value:value)+(value<0n?' لصالح المزارع':' على المزارع')
  const farmerName=id=>farmers.find(f=>f.id===id)?.full_name??''
  const orderNo=id=>orderLabels.get(id)??'دفعة على حساب المزارع'
  const farmerOptions=()=>options(Object.fromEntries(farmers.map(f=>[f.id,f.full_name])))
@@ -55,17 +55,27 @@ export async function render(ctx) {
   const sums=accountTotals(fs,ps)
   const checks=ps.filter(p=>p.method==='check'&&!p.voided_at&&['received','deposited'].includes(p.check_status)).sort((a,b)=>a.check_due.localeCompare(b.check_due))
   root.innerHTML=`<section class="finance-pane"><h1>الحسابات والتحصيل</h1><label>كشف حساب المزارع <select id="finFarmer"><option value="">جميع المزارعين</option>${farmerOptions()}</select></label>
-  <dl><dt>قيمة الطلبات المسعّرة</dt><dd>${money(sums.due)}</dd><dt>المبلغ المحصّل</dt><dd>${money(sums.received)}</dd><dt>شيكات قيد التحصيل</dt><dd>${money(sums.pending)}</dd><dt>صافي الرصيد للطلبات المسعّرة بعد جميع الدفعات</dt><dd>${money(sums.balance)}</dd></dl>
+  <dl><dt>قيمة الطلبات المسعّرة</dt><dd>${money(sums.due)}</dd><dt>المبلغ المحصّل</dt><dd>${money(sums.received)}</dd><dt>شيكات قيد التحصيل</dt><dd>${money(sums.pending)}</dd><dt>${farmer?'رصيد الحساب':'صافي جميع الحسابات'}</dt><dd>${farmer?balanceLabel(sums.balance):money(sums.balance)}</dd></dl>
   ${sums.unpriced?'<p>توجد طلبات بانتظار التسعير. الرصيد المعروض مؤقت.</p>':''}
-  <p><button data-act="new">تسجيل دفعة</button> <button data-act="csv">تصدير سجل الدفعات CSV</button></p>
-  <div role="group" aria-label="عرض الحسابات">${Object.entries({orders:'أرصدة الطلبات',payments:'سجل الدفعات',checks:'الشيكات المستحقة',history:'سجل التعديلات'}).map(([k,v])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${v}</button>`).join(' ')}</div>
+  <p><button data-act="new">تسجيل سند قبض</button> <button data-act="csv">تصدير سجل الدفعات CSV</button></p>
+  <div role="group" aria-label="عرض الحسابات">${Object.entries({statement:'كشف الحساب',orders:'تفاصيل الطلبات',payments:'سندات القبض',checks:'الشيكات المستحقة',history:'سجل التعديلات'}).map(([k,v])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${v}</button>`).join(' ')}</div>
   <div id="finForm"></div><div id="finBody"></div><p id="finError" role="alert"></p></section>`
   root.querySelector('#finFarmer').value=farmer
   root.querySelector('#finFarmer').onchange=e=>{farmer=e.target.value;selected='';editing=false;paint()}
   const body=root.querySelector('#finBody')
-  if(tab==='orders'){
-   body.innerHTML='<p>هذا الجدول يعرض الدفعات المرتبطة سابقًا بكل طلب. الدفعات العامة تظهر في كشف حساب المزارع وسجل الدفعات.</p><label><input id="finDue" type="checkbox"> الطلبات ذات الرصيد المستحق فقط</label>'+table(['رقم الطلب','النبتة والكمية','المزارع','الإجمالي','المحصّل','المتبقي','الحالة'],fs.filter(o=>!outstanding||(o.order_status!=='cancelled'&&o.balance_minor!=null&&BigInt(o.balance_minor)>0n)).map(o=>['<bdi dir="ltr">#'+esc(String(o.order_number))+'</bdi>',esc((cropsByOrder.get(o.order_id)||[]).join(' · ')||'—'),esc(farmerName(o.farmer_id)),money(o.total_minor),money(o.received_minor),money(o.balance_minor),o.order_status==='cancelled'?'طلب ملغى':payStates[o.payment_status]]))
-   root.querySelector('#finDue').checked=outstanding;root.querySelector('#finDue').onchange=e=>{outstanding=e.target.checked;paint()}
+  if(tab==='statement' && !farmer){
+   const accounts=farmers.map(f=>{
+    const totals=accountTotals(fs.filter(o=>o.farmer_id===f.id),ps.filter(p=>p.farmer_id===f.id))
+    return [esc(f.full_name),money(totals.due),money(totals.received),money(totals.pending),balanceLabel(totals.balance),`<button data-farmer="${esc(f.id)}">كشف الحساب</button>`]
+   })
+   body.innerHTML=table(['المزارع','قيمة الطلبات','المقبوض','شيكات معلّقة','الرصيد',''],accounts)
+   body.querySelectorAll('[data-farmer]').forEach(button=>button.onclick=()=>{farmer=button.dataset.farmer;selected='';editing=false;paint()})
+  }else if(tab==='statement'){
+   const charges=fs.filter(o=>o.order_status!=='cancelled' && o.total_minor!=null).map(o=>[esc(orderNo(o.order_id)),money(o.total_minor),'—'])
+   const credits=ps.filter(p=>BigInt(p.collected_minor)>0n).map(p=>[`<button data-id="${esc(p.id)}">سند قبض</button> · ${esc(p.paid_on)} · ${methods[p.method]}`,'—',money(p.collected_minor)])
+   body.innerHTML=table(['البيان','مدين · قيمة الطلب','دائن · المبلغ المقبوض'],[...charges,...credits,['المجموع',money(sums.due),money(sums.received)]])+'<p><strong>رصيد الحساب · '+balanceLabel(sums.balance)+'</strong></p>'
+  }else if(tab==='orders'){
+   body.innerHTML=table(['رقم الطلب','النبتة والكمية','المزارع','قيمة الطلب','حالة التسعير'],fs.map(o=>['<bdi dir="ltr">#'+esc(o.order_number)+'</bdi>',esc((cropsByOrder.get(o.order_id)||[]).join(' · ')||'—'),esc(farmerName(o.farmer_id)),money(o.total_minor),o.order_status==='cancelled'?'ملغى':o.total_minor==null?'بانتظار التسعير':'مسعّر']))
   }else if(tab==='history'){
    body.innerHTML=table(['التاريخ','الدفعة','الإجراء','الحالة السابقة','الحالة الجديدة','السبب','الموظف'],events.filter(e=>ps.some(p=>p.id===e.payment_id)).map(e=>[esc(new Date(e.at).toLocaleString('ar-PS-u-nu-latn',{timeZone:'Asia/Hebron'})),esc(e.payment_id),({recorded:'تسجيل',voided:'إبطال',check_status:'حالة الشيك'})[e.action],statuses[e.previous_status]??'—',statuses[e.new_status]??'—',esc(e.reason),esc(e.actor)]))
   }else{
@@ -94,7 +104,7 @@ export async function render(ctx) {
  }
  function paymentForm(){
   const host=root.querySelector('#finForm')
-  host.innerHTML=`<h2>تسجيل دفعة</h2><form><label>المزارع <select name="farmer" required><option value="">اختر المزارع</option>${farmerOptions()}</select></label>
+  host.innerHTML=`<h2>تسجيل سند قبض</h2><form><label>المزارع <select name="farmer" required><option value="">اختر المزارع</option>${farmerOptions()}</select></label>
   <p>تُسجّل الدفعة على حساب المزارع وتُخصم من رصيده العام.</p><label>المبلغ (${esc(currency)}) <input name="amount" inputmode="decimal" required></label>
   <label>التاريخ <input name="date" type="date" max="${today()}" value="${today()}" required></label><label>الطريقة <select name="method">${options(methods)}</select></label>
   <fieldset hidden disabled><legend>بيانات الشيك</legend><label>رقم الشيك <input name="number" maxlength="100" required></label><label>البنك <input name="bank" maxlength="160"></label>
