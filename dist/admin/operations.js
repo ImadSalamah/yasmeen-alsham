@@ -55,7 +55,7 @@ function timelineMarkup(events){
  return events.map(e=>{
    const heading=e.date===previous?'':'<h4><bdi>'+esc(e.date.split('-').reverse().join('/'))+'</bdi></h4>';
    previous=e.date;
-   return heading+'<article data-kind="'+esc(e.kind)+'" style="display:flex;align-items:baseline;gap:.8rem;flex-wrap:wrap;padding:.65rem;border-inline-start:4px solid '+({'ري':'#3384aa','تسميد':'#638137','رش':'#97654c','مرحلة':'#5e698b'}[e.kind]||'#637b70')+';border-bottom:1px solid #d7dfda"><time dir="ltr">'+esc(e.time||'وقت غير مسجّل')+'</time><strong>'+esc(e.kind==='مرحلة'?e.text:e.kind)+'</strong>'+ (e.kind==='مرحلة'?'':'<span>'+esc(e.text)+'</span>')+'</article>';
+   return heading+'<article data-kind="'+esc(e.kind)+'" style="display:flex;align-items:baseline;gap:.8rem;flex-wrap:wrap;padding:.65rem;border-inline-start:4px solid '+({'ري':'#3384aa','تسميد':'#638137','رش':'#97654c','مرحلة':'#5e698b'}[e.kind]||'#637b70')+';border-bottom:1px solid #d7dfda"><time dir="ltr">'+esc(e.time||'وقت غير مسجّل')+'</time><strong>'+esc(e.kind==='مرحلة'?e.text:e.kind)+'</strong>'+ (e.kind==='مرحلة'?'':'<span>'+esc(e.text)+'</span>')+ (e.activity?'<small>'+esc(e.activity)+'</small>':'')+'</article>';
  }).join('')||'<p>لا توجد حركات مسجّلة.</p>';
 }
 function printOrder(order,shop,title,body){
@@ -71,22 +71,38 @@ async function detail(c,root,id,refresh){
  const next=nextStage[o.status],choices=write?[...(next&&next!=='delivered'?[next]:[]),...(manager&&!deliveries.length?['cancelled']:[])]:[];
  const d=modal(root,'طلب #'+o.order_number),s=d.querySelector('section');
  const group=(title,k,body)=>`<details><summary>${title}</summary><form data-form="${k}">${body}<button type="submit">حفظ</button></form></details>`;
- const timeline=hist.map(h=>({date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Hebron'}).format(new Date(h.created_at)),time:clock(new Date(h.created_at)),kind:'مرحلة',text:stages[h.new_status]}));
- for(const log of logs.filter(row=>row.action==='crop.care')){
-   const event=JSON.parse(log.details),crop=o.order_items.find(i=>i.id===event.item)?.crop||'';
-   timeline.push({date:event.date,time:event.time||'',kind:event.kind,text:[crop,event.material,event.note].filter(Boolean).join(' · ')});
+ const timeline=[];
+ const dayFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Hebron'});
+ const timeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Hebron',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+ function append(row,kind,text,activity=''){
+   const at=new Date(row.created_at);
+   timeline.push({stamp:at.getTime(),sequence:Number(row.id)||0,date:dayFormatter.format(at),time:timeFormatter.format(at),kind,text,activity});
  }
- for(const del of deliveries){
-   const item=o.order_items.find(i=>i.id===del.item_id);
-   timeline.push({date:del.delivery_date,time:'',kind:'تسليم',text:[item?.crop,del.quantity,item?.unit,del.notes].filter(Boolean).join(' · ')});
+ const remainingHistory=[...hist].sort((a,b)=>Number(a.id)-Number(b.id));
+ const remainingDeliveries=new Map(deliveries.map(row=>[row.id,row]));
+ const cropFor=id=>o.order_items.find(i=>i.id===id);
+ function deliveryEntry(row,delivery){
+   const item=cropFor(delivery.item_id);
+   append(row,'تسليم',[item?.crop,delivery.quantity,item?.unit,delivery.notes].filter(Boolean).join(' · '),'تاريخ التسليم '+delivery.delivery_date.split('-').reverse().join('/'));
  }
- for(const log of logs.filter(row=>row.action==='production.update')){
-   const data=JSON.parse(log.details);if(!Array.isArray(data.after))continue;
-   const at=new Date(log.created_at),item=o.order_items.find(i=>i.id===data.item);
-   timeline.push({date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Hebron'}).format(at),time:clock(at),kind:'تحديث الكميات',text:(item?.crop||'')+' · مزروع '+data.after[0]+' · تالف '+data.after[1]+' · جاهز '+data.after[2]});
+ for(const row of [...logs].sort((a,b)=>Number(a.id)-Number(b.id))){
+   const data=JSON.parse(row.details);
+   if(row.action==='order.status'||row.action==='order.transfer'){
+     const index=remainingHistory.findIndex(h=>row.action==='order.transfer'?h.old_status==='cancelled':h.new_status===data.to&&(h.old_status??null)===(data.from??null));
+     const history=index<0?null:remainingHistory.splice(index,1)[0];
+     append(row,'مرحلة',stages[history?.new_status||data.to]||'نقل الطلب');
+   }else if(row.action==='crop.care'){
+     append(row,data.kind,[cropFor(data.item)?.crop,data.material,data.note].filter(Boolean).join(' · '),'وقت العمل '+data.date.split('-').reverse().join('/')+(data.time?' '+data.time:''));
+   }else if(row.action==='production.update'&&Array.isArray(data.after)){
+     append(row,'تحديث الكميات',(cropFor(data.item)?.crop||'')+' · مزروع '+data.after[0]+' · تالف '+data.after[1]+' · جاهز '+data.after[2]);
+   }else if(row.action==='delivery.record'&&remainingDeliveries.has(data.delivery)){
+     deliveryEntry(row,remainingDeliveries.get(data.delivery));remainingDeliveries.delete(data.delivery);
+   }
  }
- timeline.sort((a,b)=>b.date.localeCompare(a.date)||b.time.localeCompare(a.time));
- s.innerHTML=`<h3>${esc(o.farmers?.full_name)} · ${boardStages[boardStage(o.status)]}</h3><section class="crop-history"><h3>الخط الزمني للطلب</h3>${timelineMarkup(timeline)}</section><nav class="order-actions" aria-label="تعديل الطلب"></nav><p>موعد التسليم ${esc(o.delivery_date)} · الزراعة ${esc(o.planting_date||'غير محدد')} · الجاهزية ${esc(o.ready_date||'غير محدد')}</p><p>${esc(o.notes)}</p><h3>الإنتاج حسب الصنف</h3>${o.order_items.map(i=>`<section class="op-box"><b>${esc(i.crop)} · ${esc(i.requested)} ${esc(i.unit)}</b><p>إجمالي الصنف: ${lineTotal(i.requested,i.unit_price_minor)}</p><p>مزروع ${i.planted} · تالف ${i.lost} · جاهز تراكمي ${i.ready} · مسلّم ${i.delivered}</p>${write?group('تسجيل عناية بالمحصول','care-'+i.id,select('نوع العناية','kind',['ري','تسميد','رش','فحص','عناية أخرى'].map(x=>opt(x,x)).join(''))+field('تاريخ العمل','date','date',today(),'required')+field('ساعة العمل','time','time',clock(new Date()),'required')+'<label hidden data-material>نوع السماد<input name="material" list="fertilizer-types" maxlength="120"></label>'+field('ملاحظات','note','text','','maxlength="1000"')):''}${write?group('تحديث كميات الإنتاج','qty-'+i.id,['planted','lost','ready'].map((k,j)=>field(['إجمالي المزروع','إجمالي التالف','إجمالي الجاهز شاملاً المسلّم'][j],k,'number',i[k],'required min="0"')).join('')):''}${write&&['ready','in_production'].includes(o.status)&&Math.min(i.ready,i.requested)>i.delivered?group('تسجيل دفعة تسليم','del-'+i.id,field('الكمية المسلّمة الآن','qty','number','','required min="1" max="'+(Math.min(i.ready,i.requested)-i.delivered)+'"')+field('التاريخ الفعلي','date','date',today(),'required max="'+today()+'"')+field('ملاحظات','notes')):''}</section>`).join('')}${choices.length?group(nextStage[o.status]?'الخطوة التالية · '+stages[nextStage[o.status]]:'خيارات المرحلة','stage',select('المرحلة التالية','status',choices.map(k=>opt(k,stages[k])).join(''))):''}${manager?group('تعديل المسؤول والمواعيد','revise',dates(o)+assignField(users,o.assigned_to)+field('ملاحظات','notes','text',o.notes)):''}<h3>متابعة التسليم</h3><p>${o.readiness_confirmed?'تم تأكيد الجاهزية':'بانتظار تأكيد الجاهزية'} · ${o.notified?'تم التواصل مع المزارع':'بانتظار التواصل مع المزارع'}</p><p>${esc(o.followup_note)}</p>${write?group('تحديث المتابعة','follow',select('الجاهزية','ready',opt('0','بانتظار التأكيد',String(+o.readiness_confirmed))+opt('1','جاهز',String(+o.readiness_confirmed)))+select('إشعار المزارع','notified',opt('0','لم يتم التواصل',String(+o.notified))+opt('1','تم التواصل',String(+o.notified)))+field('نتيجة المتابعة / خطة التسليم','notes','text',o.followup_note)):''}${manager&&deliveries.length?group('إقفال طلب بتسليم جزئي','short',field('سبب الاتفاق على الإقفال','reason','text','','required minlength="3"')):''}<h3>دفعات التسليم</h3>${deliveries.map(i=>`<article>${esc(i.delivery_date)} · ${esc(o.order_items.find(j=>j.id===i.item_id)?.crop)} · ${i.quantity} · ${esc(i.notes)}</article>`).join('')||empty()}`;
+ for(const h of remainingHistory)append(h,'مرحلة',stages[h.new_status]);
+ for(const delivery of remainingDeliveries.values())deliveryEntry(delivery,delivery);
+ timeline.sort((a,b)=>a.stamp-b.stamp||a.sequence-b.sequence);
+ s.innerHTML=`<h3>${esc(o.farmers?.full_name)} · ${boardStages[boardStage(o.status)]}</h3><section class="crop-history"><h3>سجل الطلب حسب وقت التسجيل</h3>${timelineMarkup(timeline)}</section><nav class="order-actions" aria-label="تعديل الطلب"></nav><p>موعد التسليم ${esc(o.delivery_date)} · الزراعة ${esc(o.planting_date||'غير محدد')} · الجاهزية ${esc(o.ready_date||'غير محدد')}</p><p>${esc(o.notes)}</p><h3>الإنتاج حسب الصنف</h3>${o.order_items.map(i=>`<section class="op-box"><b>${esc(i.crop)} · ${esc(i.requested)} ${esc(i.unit)}</b><p>إجمالي الصنف: ${lineTotal(i.requested,i.unit_price_minor)}</p><p>مزروع ${i.planted} · تالف ${i.lost} · جاهز تراكمي ${i.ready} · مسلّم ${i.delivered}</p>${write?group('تسجيل عناية بالمحصول','care-'+i.id,select('نوع العناية','kind',['ري','تسميد','رش','فحص','عناية أخرى'].map(x=>opt(x,x)).join(''))+field('تاريخ العمل','date','date',today(),'required')+field('ساعة العمل','time','time',clock(new Date()),'required')+'<label hidden data-material>نوع السماد<input name="material" list="fertilizer-types" maxlength="120"></label>'+field('ملاحظات','note','text','','maxlength="1000"')):''}${write?group('تحديث كميات الإنتاج','qty-'+i.id,['planted','lost','ready'].map((k,j)=>field(['إجمالي المزروع','إجمالي التالف','إجمالي الجاهز شاملاً المسلّم'][j],k,'number',i[k],'required min="0"')).join('')):''}${write&&['ready','in_production'].includes(o.status)&&Math.min(i.ready,i.requested)>i.delivered?group('تسجيل دفعة تسليم','del-'+i.id,field('الكمية المسلّمة الآن','qty','number','','required min="1" max="'+(Math.min(i.ready,i.requested)-i.delivered)+'"')+field('التاريخ الفعلي','date','date',today(),'required max="'+today()+'"')+field('ملاحظات','notes')):''}</section>`).join('')}${choices.length?group(nextStage[o.status]?'الخطوة التالية · '+stages[nextStage[o.status]]:'خيارات المرحلة','stage',select('المرحلة التالية','status',choices.map(k=>opt(k,stages[k])).join(''))):''}${manager?group('تعديل المسؤول والمواعيد','revise',dates(o)+assignField(users,o.assigned_to)+field('ملاحظات','notes','text',o.notes)):''}<h3>متابعة التسليم</h3><p>${o.readiness_confirmed?'تم تأكيد الجاهزية':'بانتظار تأكيد الجاهزية'} · ${o.notified?'تم التواصل مع المزارع':'بانتظار التواصل مع المزارع'}</p><p>${esc(o.followup_note)}</p>${write?group('تحديث المتابعة','follow',select('الجاهزية','ready',opt('0','بانتظار التأكيد',String(+o.readiness_confirmed))+opt('1','جاهز',String(+o.readiness_confirmed)))+select('إشعار المزارع','notified',opt('0','لم يتم التواصل',String(+o.notified))+opt('1','تم التواصل',String(+o.notified)))+field('نتيجة المتابعة / خطة التسليم','notes','text',o.followup_note)):''}${manager&&deliveries.length?group('إقفال طلب بتسليم جزئي','short',field('سبب الاتفاق على الإقفال','reason','text','','required minlength="3"')):''}<h3>دفعات التسليم</h3>${deliveries.map(i=>`<article>${esc(i.delivery_date)} · ${esc(o.order_items.find(j=>j.id===i.item_id)?.crop)} · ${i.quantity} · ${esc(i.notes)}</article>`).join('')||empty()}`;
  let phone=(o.farmers?.phone||'').replace(/\D/g,'');if(phone.startsWith('0'))phone='970'+phone.slice(1);if(phone){const a=document.createElement('a');a.href='https://wa.me/'+phone;a.target='_blank';a.rel='noopener';a.textContent='فتح محادثة واتساب مع المزارع';s.append(a)}
  s.insertAdjacentHTML('beforeend','<datalist id="fertilizer-types"><option value="عضوي"><option value="مركّب NPK"><option value="عناصر صغرى"></datalist>');
  for(const form of s.querySelectorAll('form[data-form^="care-"]')){
