@@ -12,7 +12,7 @@ const fields={
  ['featured','عرض ضمن المنتجات المميزة','checkbox']],
  gallery:[['caption','وصف الصورة','text',240,true]]
 };
-const photoFields=[['image_url','رابط الصورة','url',2048],['upload','أو ارفع صورة للمشتل (حتى ٦ ميغابايت)','file'],['published','نشر على الموقع العام','checkbox']];
+const photoFields=[['image_url','رابط الصورة','url',2048],['upload','أو ارفع صورة للمشتل (حتى 6 ميغابايت)','file'],['published','نشر على الموقع العام','checkbox']];
 function el(tag,text,attrs={}) {
  const node=document.createElement(tag);
  if(text!=null)node.textContent=text;
@@ -74,7 +74,7 @@ function editor(ctx,section,row,change,show) {
    }
    const file=form.elements.namedItem('upload')?.files[0];
    if(file){
-    if(file.size>6291456||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('اختر صورة JPEG أو PNG أو WebP حتى ٦ ميغابايت.');
+    if(file.size>6291456||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('اختر صورة JPEG أو PNG أو WebP حتى 6 ميغابايت.');
     body.image_url=await ctx.upload(file);form.elements.image_url.value=body.image_url;form.elements.upload.value='';
    }
    if(section==='gallery'&&!body.image_url)throw Error('أضف صورة للمعرض.');
