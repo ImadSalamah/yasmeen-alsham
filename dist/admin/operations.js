@@ -70,6 +70,15 @@ async function detail(c,root,id,refresh){
    form.elements.kind.addEventListener('change',toggle);toggle();
  }
  const actions=s.querySelector('.order-actions');
+ if(o.status==='cancelled'&&manage(c)&&!deliveries.length){
+   const prior=hist.find(h=>h.new_status==='cancelled')?.old_status;
+   const transferable=o.order_items.some(i=>i.planted>i.lost)||(o.order_items.some(i=>i.planted===0)&&['planted','in_production','ready'].includes(prior));
+   if(transferable){
+     const others=(await all(c,'farmers?select=id,full_name&order=id')).filter(f=>f.id!==o.farmer_id);
+     if(others.length)actions.insertAdjacentHTML('beforeend',group('نقل الشتلات لمزارع آخر','transfer',select('المزارع المستلم','farmer',opt('','اختر المزارع')+others.map(f=>opt(f.id,f.full_name)).join(''))+'<p>ينتقل الطلب كاملاً بالكميات والأسعار المسجّلة. دفعات المزارع السابق تبقى في حسابه.</p>'));
+   }
+   actions.insertAdjacentHTML('beforeend',group('حذف الطلب الملغى','remove','<p>تبقى دفعات المزارع في حسابه بعد حذف الطلب.</p>'));
+ }
  for(const [selector,label] of [['[data-form="stage"]','تغيير المرحلة'],['[data-form="revise"]','تعديل المواعيد والمسؤول']]){
    const form=s.querySelector(selector);
    if(!form)continue;
@@ -79,6 +88,11 @@ async function detail(c,root,id,refresh){
    actions.append(button);
  }
  for(const f of s.querySelectorAll('[data-form]')){const k=f.dataset.form,key=crypto.randomUUID();submit(f,v=>{
+ if(k==='remove'||k==='transfer'){
+   if(k==='transfer'&&!v.farmer)throw Error('اختر المزارع المستلم');
+   if(!confirm(k==='remove'?'حذف الطلب الملغى نهائياً؟':'نقل كامل الطلب وقيمته للمزارع المحدد؟'))throw Error('لم يتم تنفيذ الإجراء');
+   return rpc(c,k==='remove'?'delete_cancelled':'transfer_cancelled',{p_order:id,p_previous_farmer:o.farmer_id,p_farmer:v.farmer});
+ }
  if(k==='stage'){if(v.status==='ready'&&!o.order_items.some(i=>i.ready>i.delivered))throw Error('سجّل الكمية الجاهزة للصنف أولاً.');if(v.status==='cancelled'&&!confirm('إلغاء الطلب وإزالة قيمته من حساب المزارع؟ تبقى الدفعات المسجّلة في حسابه.'))throw Error('لم يتم الإلغاء.');return rpc(c,'move_order',{p_order:id,p_from:o.status,p_to:v.status})}
  if(k==='revise')return rpc(c,'revise_order',{p_order:id,p_planting:v.planting||null,p_ready:v.ready||null,p_delivery:v.delivery,p_assigned:v.assigned||null,p_notes:v.notes});
  if(k.startsWith('care-'))return rpc(c,'record_care',{p_id:key,p_item:k.slice(5),p_kind:v.kind,p_date:v.date,p_time:v.time,p_material:v.material||'',p_note:v.note});
