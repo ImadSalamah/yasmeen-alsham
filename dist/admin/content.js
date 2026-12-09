@@ -48,7 +48,19 @@ function addField(form,[key,label,type,max,required],row) {
  if(type==='url')control.pattern='https://.+';
  if(type==='tel')control.pattern=key==='whatsapp'?'[1-9][0-9]{6,14}':'[+]?[0-9]{7,15}';
  if(key==='price')control.inputMode='decimal';
- group.append(control);form.append(group);
+ group.append(control);
+ if(key==='image_url'){
+   const preview=el('img',null,{alt:'معاينة الصورة',referrerpolicy:'no-referrer'});
+   preview.style.cssText='width:100%;max-width:320px;height:160px;object-fit:contain;border-radius:8px';
+   const status=el('small','',{role:'status'});
+   const update=()=>{preview.hidden=true;status.textContent='';preview.removeAttribute('src');if(!control.value.trim())return;
+     try{const url=new URL(control.value.trim());if(url.protocol!=='https:')throw Error();preview.src=url.href}
+     catch{status.textContent='أدخل رابط صورة مباشر يبدأ بـ https://'}}
+   preview.onload=()=>{preview.hidden=false;status.textContent=''};
+   preview.onerror=()=>{preview.hidden=true;status.textContent='تعذّر عرض الصورة. تحقق من الرابط المباشر.'};
+   control.dir='ltr';control.addEventListener('change',update);group.append(preview,status);update();
+ }
+ form.append(group);
 }
 function editor(ctx,section,row,change,show) {
  const form=el('form',null,{class:'cms-editor'});
@@ -90,11 +102,11 @@ function editor(ctx,section,row,change,show) {
 export async function render(ctx) {
  if(!document.getElementById('cms-styles'))document.head.append(el('link',null,{id:'cms-styles',rel:'stylesheet',href:'/admin/content.css'}));
  ctx.root.replaceChildren();
- if(ctx.role!=='admin'){ctx.root.append(el('p','إدارة المحتوى متاحة لحساب المالك فقط.'));return}
+ if(!['admin','manager'].includes(ctx.role)){ctx.root.append(el('p','إدارة المحتوى متاحة لإدارة المشتل.'));return}
  const shell=el('section',null,{class:'cms-shell'});
  const nav=el('nav',null,{'aria-label':'أقسام إدارة المحتوى'});
  const notice=el('p','',{role:'status'}),body=el('div',null);
- shell.append(el('h1','إدارة محتوى الموقع'),nav,notice,body);ctx.root.append(shell);
+ shell.append(el('h1','إدارة محتوى الموقع'),el('a','فتح الموقع العام',{href:'/',target:'_blank',rel:'noopener'}),nav,notice,body);ctx.root.append(shell);
  let sequence=0;
  const show=node=>body.replaceChildren(node);
  async function change(section,message=''){

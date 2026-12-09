@@ -35,7 +35,7 @@ export default {async fetch(req,env){
  const inserts=samples.map(([id,name,category,price,image])=>env.DB.prepare("INSERT OR IGNORE INTO products(id,name,category,price_minor,image_url,description,availability,published) SELECT ?,?,?,?,?,'صورة وسعر توضيحيان. تواصل معنا لتأكيد السعر والتوفّر.','inquire',1 WHERE NOT EXISTS(SELECT 1 FROM products WHERE name=? AND category=?) AND NOT EXISTS(SELECT 1 FROM catalog_releases WHERE version=1)").bind(id,name,category,price,origin+image,name,category));
  await env.DB.batch([...inserts,env.DB.prepare("INSERT OR IGNORE INTO catalog_releases(version) VALUES(1)")]);
  }
- if(table==='site_content'&&user?.role==='admin')await env.DB.prepare(seed.trim().replace(/;$/,'')).run();
+ if(table==='site_content'&&['admin','manager'].includes(user?.role))await env.DB.prepare(seed.trim().replace(/;$/,'')).run();
  return json(await read(env,user,table,url));
  }
  if(!user)fail(403,'الدخول مطلوب');

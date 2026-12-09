@@ -42,7 +42,7 @@ function eq(url,key){
   return raw.slice(3);
 }
 export async function content(req,env,user,table,url,body){
-  if(user?.role!=='admin')fail(403,'يتطلب هذا الإجراء صلاحية المالك.');
+  if(!['admin','manager'].includes(user?.role))fail(403,'يتطلب هذا الإجراء صلاحية مدير المشتل.');
   if(!Object.hasOwn(fields,table))fail(404,'القسم غير موجود.');
   if(!body||typeof body!=='object'||Array.isArray(body))fail(400,'بيانات غير صالحة.');
   const inserting=req.method==='POST';
@@ -101,7 +101,7 @@ async function imageBytes(req){
 export async function media(req,env,user,url){
   if(url.pathname==='/api/media'){
     if(req.method!=='POST')fail(405,'عملية غير مدعومة.');
-    if(user?.role!=='admin')fail(403,'رفع الصور متاح للمالك فقط.');
+    if(!['admin','manager'].includes(user?.role))fail(403,'رفع الصور متاح لإدارة المشتل.');
     const mime=req.headers.get('Content-Type')?.split(';')[0].toLowerCase().trim();
     if(!Object.hasOwn(types,mime))fail(415,'اختر صورة JPEG أو PNG أو WebP.');
     const bytes=await imageBytes(req);
