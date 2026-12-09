@@ -16,6 +16,7 @@ function json(body,status=200,token) {
 let initialized;
 function initialize(db) {
   const statements=schema.replace('CREATE TABLE profiles','CREATE TABLE IF NOT EXISTS profiles').split('--> statement-breakpoint').concat([
+    "INSERT OR IGNORE INTO finance_settings(singleton,currency) VALUES(1,'ILS')",
     'CREATE TABLE IF NOT EXISTS catalog_releases(version INTEGER PRIMARY KEY)',
     'CREATE TABLE IF NOT EXISTS nursery_credentials(id TEXT PRIMARY KEY,salt TEXT NOT NULL,verifier TEXT NOT NULL,temporary INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS nursery_sessions(token TEXT PRIMARY KEY,id TEXT NOT NULL,expires INTEGER NOT NULL)',
