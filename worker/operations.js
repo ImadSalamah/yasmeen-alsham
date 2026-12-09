@@ -1,6 +1,6 @@
 const now = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 const transitions = {new:'planned',planned:'planted',planted:'in_production',in_production:'ready'};
-const names = ['farmers','create_order','move_order','set_production','record_delivery','record_care','update_followup','revise_order','close_short_order'];
+const names = ['farmers','create_order','move_order','set_production','record_delivery','record_care','update_followup','revise_order','close_short_order','delete_cancelled','transfer_cancelled'];
 function fail(message,status=400){throw Object.assign(new Error(message),{status});}
 function str(v,max,min=0){if(typeof v!=='string'||v.trim().length<min||v.length>max)fail('تحقق من النص المدخل');return v.trim();}
 function id(v){if(typeof v!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v))fail('معرّف غير صالح');return v;}
@@ -19,7 +19,7 @@ export async function operations(req,env,user,table,url,b){
  if(!names.includes(name)||(name==='farmers'&&req.method==='GET'))return undefined;
  if(name==='farmers'?!['POST','PATCH'].includes(req.method):req.method!=='POST')fail('عملية غير متاحة',405);
  const manager=['admin','manager'].includes(user?.role);
- const manage=['farmers','create_order','revise_order','close_short_order'].includes(name)||(name==='move_order'&&b?.p_to==='cancelled');
+ const manage=['farmers','create_order','revise_order','close_short_order','delete_cancelled','transfer_cancelled'].includes(name)||(name==='move_order'&&b?.p_to==='cancelled');
  if(!user?.id||(!manager&&(manage||user.role!=='staff')))fail('صلاحيات غير كافية',403);
  if(!b||typeof b!=='object'||Array.isArray(b))fail('بيانات غير صالحة');
  const db=env.DB, batch=[];
@@ -47,8 +47,29 @@ export async function operations(req,env,user,table,url,b){
      const row=await db.prepare('SELECT order_id FROM order_items WHERE id=?').bind(id(b.p_item)).first();
      if(!row)fail('تعذّر الوصول للطلب',404);order=row.order_id;
    }else order=id(b.p_order);
-   if(name!=='create_order')guard("EXISTS(SELECT 1 FROM orders WHERE id=? AND (?=1 OR assigned_to=?) AND status NOT IN ('delivered','cancelled'))",order,+manager,user.id);
-   if(['create_order','revise_order'].includes(name)){
+   const resolving=['delete_cancelled','transfer_cancelled'].includes(name);
+   if(!resolving && name!=='create_order')guard("EXISTS(SELECT 1 FROM orders WHERE id=? AND (?=1 OR assigned_to=?) AND status NOT IN ('delivered','cancelled'))",order,+manager,user.id);
+   if(resolving){
+     const previous=id(b.p_previous_farmer);
+     guard("EXISTS(SELECT 1 FROM orders WHERE id=? AND status='cancelled' AND farmer_id=?)",order,previous);
+     guard('NOT EXISTS(SELECT 1 FROM deliveries WHERE order_id=?)',order);
+     add('UPDATE payments SET order_id=NULL WHERE order_id=?',order);
+     if(name==='transfer_cancelled'){
+       const target=id(b.p_farmer);
+       if(target===previous)fail('اختر مزارعاً آخر');
+       guard('EXISTS(SELECT 1 FROM farmers WHERE id=?)',target);
+       guard("EXISTS(SELECT 1 FROM order_items WHERE order_id=? AND planted>lost) OR (EXISTS(SELECT 1 FROM order_items WHERE order_id=? AND planted=0) AND (SELECT old_status FROM order_status_history WHERE order_id=? AND new_status='cancelled' ORDER BY id DESC LIMIT 1) IN ('planted','in_production','ready'))",order,order,order);
+       add("UPDATE orders SET farmer_id=?,status=CASE WHEN EXISTS(SELECT 1 FROM order_items WHERE order_id=? AND ready>delivered) THEN 'ready' ELSE 'planted' END,notified=0,readiness_confirmed=0,followup_note='',updated_at="+now+" WHERE id=?",target,order,order);
+       add("INSERT INTO order_status_history(order_id,old_status,new_status,actor_id) SELECT id,'cancelled',status,? FROM orders WHERE id=?",user.id,order);
+       audit(order,'order.transfer',{previous_farmer:previous,new_farmer:target});
+     }else{
+       audit(order,'order.delete',{farmer_id:previous});
+       add("UPDATE audit_logs SET details=json_set(details,'$.deleted_order_id',order_id,'$.deleted_order_number',(SELECT order_number FROM orders WHERE id=?)),order_id=NULL WHERE order_id=?",order,order);
+       add('DELETE FROM order_status_history WHERE order_id=?',order);
+       add('DELETE FROM order_items WHERE order_id=?',order);
+       add('DELETE FROM orders WHERE id=?',order);
+     }
+   }else if(['create_order','revise_order'].includes(name)){
      const planting=date(b.p_planting,true),ready=date(b.p_ready,true),delivery=date(b.p_delivery),assigned=b.p_assigned==null?null:str(b.p_assigned,256,1),notes=str(b.p_notes??'',5000);
      if(assigned)guard("EXISTS(SELECT 1 FROM profiles WHERE id=? AND active=1 AND role IN ('admin','manager','staff'))",assigned);
      if(name==='create_order'){
