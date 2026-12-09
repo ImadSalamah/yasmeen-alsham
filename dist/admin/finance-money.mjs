@@ -9,7 +9,7 @@ export function minorUnits(input) {
 export function displayAmount(value,currency) {
   if(value==null)return 'غير مسعّر'
   const n=BigInt(value),v=n<0n?-n:n
-  return (n<0n?'−':'')+(v/100n).toLocaleString('ar-PS')+'.'+String(v%100n).padStart(2,'0')+' '+currency
+  return (n<0n?'−':'')+(v/100n).toLocaleString('ar-PS-u-nu-latn')+'.'+String(v%100n).padStart(2,'0')+' '+currency
 }
 export function accountTotals(orders,payments) {
   const active=orders.filter(o=>o.order_status!=='cancelled')
