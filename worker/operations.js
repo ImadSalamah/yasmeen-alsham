@@ -63,7 +63,7 @@ export async function operations(req,env,user,table,url,b){
      }
    }else if(name==='move_order'){
      const from=str(b.p_from,40,1),to=str(b.p_to,40,1);
-     if(to!=='cancelled'&&(!Object.hasOwn(transitions,from)||transitions[from]!==to))fail('مرحلة غير متاحة');
+     if(to!=='cancelled'&&(!Object.hasOwn(transitions,from)||(transitions[from]!==to && !(from==='new'&&to==='planted') && !(from==='planted'&&to==='ready'))))fail('مرحلة غير متاحة');
      guard('EXISTS(SELECT 1 FROM orders WHERE id=? AND status=?)',order,from);
      if(to==='cancelled')guard('NOT EXISTS(SELECT 1 FROM deliveries WHERE order_id=?)',order);
      if(to==='ready')guard('EXISTS(SELECT 1 FROM order_items WHERE order_id=? AND ready>delivered)',order);
