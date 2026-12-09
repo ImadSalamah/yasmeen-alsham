@@ -110,12 +110,12 @@ export async function render(ctx) {
  }
  function paymentForm(){
   const host=root.querySelector('#finForm')
-  host.innerHTML=`<h2>تسجيل سند قبض</h2><form><label>المزارع <select name="farmer" required><option value="">اختر المزارع</option>${farmerOptions()}</select></label>
-  <p>تُسجّل الدفعة على حساب المزارع وتُخصم من رصيده العام.</p><label>المبلغ (${esc(currency)}) <input name="amount" inputmode="decimal" required></label>
+  host.innerHTML=`<h2>تسجيل سند قبض</h2><form class="receipt-entry"><p class="receipt-note">تُسجّل الدفعة على حساب المزارع وتُخصم من رصيده العام.</p><label>المزارع <select name="farmer" required><option value="">اختر المزارع</option>${farmerOptions()}</select></label>
+  <label>المبلغ (${esc(currency)}) <input name="amount" dir="ltr" inputmode="decimal" required></label>
   <label>التاريخ <input name="date" type="date" max="${today()}" value="${today()}" required></label><label>الطريقة <select name="method">${options(methods)}</select></label>
   <fieldset hidden disabled><legend>بيانات الشيك</legend><label>رقم الشيك <input name="number" maxlength="100" required></label><label>البنك <input name="bank" maxlength="160"></label>
   <label>تاريخ الإصدار <input type="date" name="issued" required></label><label>الاستحقاق <input type="date" name="due" required></label></fieldset>
-  <label>ملاحظات <textarea name="notes" maxlength="2000"></textarea></label><button type="submit">حفظ الدفعة</button> <button type="button">إغلاق</button></form>`
+  <label class="receipt-notes">ملاحظات <textarea name="notes" maxlength="2000"></textarea></label><div class="receipt-actions"><button type="submit">حفظ الدفعة</button> <button type="button">إغلاق</button></div></form>`
   const form=host.querySelector('form'),fields=form.elements
   fields.farmer.value=farmer
   fields.method.onchange=()=>{const fieldset=form.querySelector('fieldset');fieldset.hidden=fieldset.disabled=fields.method.value!=='check'}

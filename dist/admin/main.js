@@ -30,7 +30,7 @@ async function go(view){
  if(!context||!views[context.role].includes(view))return;
  const menu=document.querySelector('.staff-menu');
  if(menu){menu.textContent='القائمة · '+labels[view];menu.setAttribute('aria-expanded','false');app.querySelector('aside').classList.remove('is-open')}
- const root=document.createElement('div');app.querySelector('#panel').replaceChildren(root);
+ const root=document.createElement('div');app.querySelector('#panel').replaceChildren(root);window.scrollTo(0,0);
  for(const b of app.querySelectorAll('aside [data-view]')){b.classList.toggle('active',b.dataset.view===view);if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  root.textContent='جارٍ التحميل…';
  try{const module=await import(view==='content'?'./content.js':view==='finance'?'./finance.js':'./operations.js');await module.render({...context,root},view)}

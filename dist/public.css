@@ -37,3 +37,9 @@ body>header{background:#102e2d;color:#fff;border:0;box-shadow:0 3px 16px #102e2d
 .services-feature{background:#e1ebe3}.page .panel,.filters{padding:1.25rem}.filters input,.filters select{border-radius:9px}.page .gallery img{border-radius:12px}.foot{gap:1.5rem}
 @media(max-width:920px){.head .brand small{display:none}.head #nav a{padding-inline:.55rem}}
 @media(max-width:700px){.head{min-height:60px}.head #nav.open{background:#102e2d;padding:.6rem 4%;border:0;gap:3px}.cover.wrap{width:calc(100% - 24px);min-height:345px;padding:22px 18px 49px;border-radius:16px}.cover-photo::after{background:linear-gradient(270deg,#092820ef,#092820ba 75%,#09282082)}.cover h1{font-size:clamp(1.9rem,7vw,2.75rem)}.cover .actions{gap:.75rem;flex-wrap:wrap}.catalog-index{gap:8px}.catalog-index a{padding:1rem .7rem}.catalog-index strong{font-size:1.08rem}}
+
+:is(.contact-grid,.about-grid,.feature-layout,.filters,.product-grid,.catalog-index)>*{min-inline-size:0}
+.page :is(form,fieldset,label){min-inline-size:0}
+.page label> :is(input,textarea,select){inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
+.page :is(.panel,.product,.gallery figcaption){overflow-wrap:anywhere}
+@media(max-width:540px){.filters{display:grid;grid-template-columns:minmax(0,1fr)}}

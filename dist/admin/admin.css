@@ -38,3 +38,12 @@ body>.mast{background:#102e2d;color:#fff;border:0;min-height:62px;box-shadow:0 2
 .workspace table th{background:#e1ebe5;color:#193c30}.workspace table tbody tr:nth-child(even){background:#f7faf7}.workspace input,.workspace select,.workspace textarea{background:white;color:#19392d;border-color:#b9ccc0}
 .staff-menu{background:#31524a;border-color:#719082;color:white}.workspace .finance-pane button,.workspace .cms-shell button{border-radius:9px}
 @media(max-width:800px){body>.mast{min-height:56px}.workspace>aside.is-open{box-shadow:0 12px 24px #17352c21}}
+
+#app :is(form,fieldset,label,details,.op-box,.op-filters,.op-stats,.op-grid,.cms-shell,.finance-pane){min-inline-size:0}
+#app label:has(input:not([type=checkbox]),select,textarea){grid-template-columns:minmax(0,1fr)}
+#app :is(input:not([type=checkbox]):not([type=radio]),select,textarea){box-sizing:border-box;min-inline-size:0;max-inline-size:100%}
+#app label> :is(input:not([type=checkbox]):not([type=radio]),select,textarea){inline-size:100%}
+#app :is(textarea,select,input[type=date],input[type=time]){scroll-margin-block:5rem}
+#app :is(td,th,.op-card,.cms-shell button){overflow-wrap:anywhere}
+#app .op dialog header{color:#19382e}
+@media(max-width:390px){#app .op-filters{grid-template-columns:minmax(0,1fr)!important}}
