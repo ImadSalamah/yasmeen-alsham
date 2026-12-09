@@ -27,7 +27,7 @@ export async function render(ctx) {
  const {root,db,role}=ctx
  if(!['admin','manager','finance'].includes(role)){root.textContent='لا تملك صلاحية الوصول للحسابات.';return}
  let farmer='',tab='orders',outstanding=false,selected='',editing=false,error=''
- let farmers,orders,receipts,events,currency,paymentId,orderLabels
+ let farmers,orders,receipts,events,currency,paymentId,orderLabels,cropsByOrder
  async function reload() {
   const data=await Promise.all([
    readAll(db,'farmers?select=id,full_name&order=id'),readAll(db,'finance_order_balances?select=*&order=order_number.desc'),
@@ -40,9 +40,10 @@ export async function render(ctx) {
    if(!lines.has(item.order_id))lines.set(item.order_id,[])
    lines.get(item.order_id).push(item.crop+' × '+item.requested+' '+item.unit)
   }
+  cropsByOrder=lines
   orderLabels=new Map(orders.map(o=>{
    const crops=lines.get(o.order_id)||[]
-   return [o.order_id,[...crops,'#'+o.order_number].join(' · ')]
+   return [o.order_id,['#'+o.order_number,...crops].join(' · ')]
   }))
  }
  const money=v=>displayAmount(v,currency)
@@ -63,7 +64,7 @@ export async function render(ctx) {
   root.querySelector('#finFarmer').onchange=e=>{farmer=e.target.value;selected='';editing=false;paint()}
   const body=root.querySelector('#finBody')
   if(tab==='orders'){
-   body.innerHTML='<p>هذا الجدول يعرض الدفعات المرتبطة سابقًا بكل طلب. الدفعات العامة تظهر في كشف حساب المزارع وسجل الدفعات.</p><label><input id="finDue" type="checkbox"> الطلبات ذات الرصيد المستحق فقط</label>'+table(['النبتة والكمية · رقم الطلب','المزارع','الإجمالي','المحصّل','المتبقي','الحالة'],fs.filter(o=>!outstanding||(o.order_status!=='cancelled'&&o.balance_minor!=null&&BigInt(o.balance_minor)>0n)).map(o=>[esc(orderNo(o.order_id)),esc(farmerName(o.farmer_id)),money(o.total_minor),money(o.received_minor),money(o.balance_minor),o.order_status==='cancelled'?'طلب ملغى':payStates[o.payment_status]]))
+   body.innerHTML='<p>هذا الجدول يعرض الدفعات المرتبطة سابقًا بكل طلب. الدفعات العامة تظهر في كشف حساب المزارع وسجل الدفعات.</p><label><input id="finDue" type="checkbox"> الطلبات ذات الرصيد المستحق فقط</label>'+table(['رقم الطلب','النبتة والكمية','المزارع','الإجمالي','المحصّل','المتبقي','الحالة'],fs.filter(o=>!outstanding||(o.order_status!=='cancelled'&&o.balance_minor!=null&&BigInt(o.balance_minor)>0n)).map(o=>['<bdi dir="ltr">#'+esc(String(o.order_number))+'</bdi>',esc((cropsByOrder.get(o.order_id)||[]).join(' · ')||'—'),esc(farmerName(o.farmer_id)),money(o.total_minor),money(o.received_minor),money(o.balance_minor),o.order_status==='cancelled'?'طلب ملغى':payStates[o.payment_status]]))
    root.querySelector('#finDue').checked=outstanding;root.querySelector('#finDue').onchange=e=>{outstanding=e.target.checked;paint()}
   }else if(tab==='history'){
    body.innerHTML=table(['التاريخ','الدفعة','الإجراء','الحالة السابقة','الحالة الجديدة','السبب','الموظف'],events.filter(e=>ps.some(p=>p.id===e.payment_id)).map(e=>[esc(new Date(e.at).toLocaleString('ar-PS-u-nu-latn',{timeZone:'Asia/Hebron'})),esc(e.payment_id),({recorded:'تسجيل',voided:'إبطال',check_status:'حالة الشيك'})[e.action],statuses[e.previous_status]??'—',statuses[e.new_status]??'—',esc(e.reason),esc(e.actor)]))
