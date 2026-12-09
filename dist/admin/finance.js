@@ -27,18 +27,27 @@ export async function render(ctx) {
  const {root,db,role}=ctx
  if(!['admin','manager','finance'].includes(role)){root.textContent='لا تملك صلاحية الوصول للحسابات.';return}
  let farmer='',tab='orders',outstanding=false,selected='',editing=false,error=''
- let farmers,orders,receipts,events,currency,paymentId
+ let farmers,orders,receipts,events,currency,paymentId,orderLabels
  async function reload() {
   const data=await Promise.all([
    readAll(db,'farmers?select=id,full_name&order=id'),readAll(db,'finance_order_balances?select=*&order=order_number.desc'),
    readAll(db,'finance_payment_register?select=*&order=paid_on.desc,id'),readAll(db,'finance_events?select=*&order=id.desc'),
-   db('finance_settings?select=currency')])
+   db('finance_settings?select=currency'),readAll(db,'order_items?select=order_id,crop,requested,unit&order=id')])
   ;[farmers,orders,receipts,events]=data
   currency=data[4][0].currency
+  const lines=new Map()
+  for(const item of data[5]){
+   if(!lines.has(item.order_id))lines.set(item.order_id,[])
+   lines.get(item.order_id).push(item.crop+' × '+item.requested+' '+item.unit)
+  }
+  orderLabels=new Map(orders.map(o=>{
+   const crops=lines.get(o.order_id)||[]
+   return [o.order_id,[...crops,'#'+o.order_number].join(' · ')]
+  }))
  }
  const money=v=>displayAmount(v,currency)
  const farmerName=id=>farmers.find(f=>f.id===id)?.full_name??''
- const orderNo=id=>orders.find(o=>o.order_id===id)?.order_number??'دفعة على الحساب'
+ const orderNo=id=>orderLabels.get(id)??'دفعة على حساب المزارع'
  const farmerOptions=()=>options(Object.fromEntries(farmers.map(f=>[f.id,f.full_name])))
  function paint() {
   const fs=orders.filter(o=>!farmer||o.farmer_id===farmer),ps=receipts.filter(p=>!farmer||p.farmer_id===farmer)
@@ -54,7 +63,7 @@ export async function render(ctx) {
   root.querySelector('#finFarmer').onchange=e=>{farmer=e.target.value;selected='';editing=false;paint()}
   const body=root.querySelector('#finBody')
   if(tab==='orders'){
-   body.innerHTML='<label><input id="finDue" type="checkbox"> الطلبات ذات الرصيد المستحق فقط</label>'+table(['رقم الطلب','المزارع','الإجمالي','المحصّل','المتبقي','الحالة'],fs.filter(o=>!outstanding||(o.order_status!=='cancelled'&&o.balance_minor!=null&&BigInt(o.balance_minor)>0n)).map(o=>[esc(o.order_number),esc(farmerName(o.farmer_id)),money(o.total_minor),money(o.received_minor),money(o.balance_minor),o.order_status==='cancelled'?'طلب ملغى':payStates[o.payment_status]]))
+   body.innerHTML='<p>هذا الجدول يعرض الدفعات المرتبطة سابقًا بكل طلب. الدفعات العامة تظهر في كشف حساب المزارع وسجل الدفعات.</p><label><input id="finDue" type="checkbox"> الطلبات ذات الرصيد المستحق فقط</label>'+table(['النبتة والكمية · رقم الطلب','المزارع','الإجمالي','المحصّل','المتبقي','الحالة'],fs.filter(o=>!outstanding||(o.order_status!=='cancelled'&&o.balance_minor!=null&&BigInt(o.balance_minor)>0n)).map(o=>[esc(orderNo(o.order_id)),esc(farmerName(o.farmer_id)),money(o.total_minor),money(o.received_minor),money(o.balance_minor),o.order_status==='cancelled'?'طلب ملغى':payStates[o.payment_status]]))
    root.querySelector('#finDue').checked=outstanding;root.querySelector('#finDue').onchange=e=>{outstanding=e.target.checked;paint()}
   }else if(tab==='history'){
    body.innerHTML=table(['التاريخ','الدفعة','الإجراء','الحالة السابقة','الحالة الجديدة','السبب','الموظف'],events.filter(e=>ps.some(p=>p.id===e.payment_id)).map(e=>[esc(new Date(e.at).toLocaleString('ar-PS-u-nu-latn',{timeZone:'Asia/Hebron'})),esc(e.payment_id),({recorded:'تسجيل',voided:'إبطال',check_status:'حالة الشيك'})[e.action],statuses[e.previous_status]??'—',statuses[e.new_status]??'—',esc(e.reason),esc(e.actor)]))
@@ -85,19 +94,17 @@ export async function render(ctx) {
  function paymentForm(){
   const host=root.querySelector('#finForm')
   host.innerHTML=`<h2>تسجيل دفعة</h2><form><label>المزارع <select name="farmer" required><option value="">اختر المزارع</option>${farmerOptions()}</select></label>
-  <label>الطلب <select name="order"></select></label><label>المبلغ (${esc(currency)}) <input name="amount" inputmode="decimal" required></label>
+  <p>تُسجّل الدفعة على حساب المزارع وتُخصم من رصيده العام.</p><label>المبلغ (${esc(currency)}) <input name="amount" inputmode="decimal" required></label>
   <label>التاريخ <input name="date" type="date" max="${today()}" value="${today()}" required></label><label>الطريقة <select name="method">${options(methods)}</select></label>
   <fieldset hidden disabled><legend>بيانات الشيك</legend><label>رقم الشيك <input name="number" maxlength="100" required></label><label>البنك <input name="bank" maxlength="160"></label>
   <label>تاريخ الإصدار <input type="date" name="issued" required></label><label>الاستحقاق <input type="date" name="due" required></label></fieldset>
   <label>ملاحظات <textarea name="notes" maxlength="2000"></textarea></label><button type="submit">حفظ الدفعة</button> <button type="button">إغلاق</button></form>`
   const form=host.querySelector('form'),fields=form.elements
   fields.farmer.value=farmer
-  const orderOptions=()=>{fields.order.innerHTML='<option value="">على الحساب</option>'+options(Object.fromEntries(orders.filter(o=>o.farmer_id===fields.farmer.value&&o.order_status!=='cancelled').map(o=>[o.order_id,'طلب '+o.order_number])))}
-  orderOptions();fields.farmer.onchange=orderOptions
   fields.method.onchange=()=>{const fieldset=form.querySelector('fieldset');fieldset.hidden=fieldset.disabled=fields.method.value!=='check'}
   form.querySelector('[type=button]').onclick=()=>{editing=false;paint()}
   fields.farmer.focus()
-  submit(form,f=>['finance_record',{p_id:paymentId,p_farmer:f.get('farmer'),p_order:f.get('order')||null,p_amount:minorUnits(f.get('amount')),p_date:f.get('date'),p_method:f.get('method'),p_notes:f.get('notes'),p_check_number:f.get('number'),p_bank:f.get('bank'),p_issued:f.get('issued'),p_due:f.get('due')}])
+  submit(form,f=>['finance_record',{p_id:paymentId,p_farmer:f.get('farmer'),p_order:null,p_amount:minorUnits(f.get('amount')),p_date:f.get('date'),p_method:f.get('method'),p_notes:f.get('notes'),p_check_number:f.get('number'),p_bank:f.get('bank'),p_issued:f.get('issued'),p_due:f.get('due')}])
  }
  function detail(p){
   if(!p)return
