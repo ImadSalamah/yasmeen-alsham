@@ -23,3 +23,18 @@ body>.mast{position:sticky;top:0;z-index:8;min-height:64px;gap:1rem}
  .workspace>aside button{white-space:normal}.workspace>aside button:last-child{margin:0;border:0}
 }
 @media(max-height:420px){body>.mast,.workspace>aside.is-open{position:static}}
+
+/* Staff workspace */
+body{background:#edf2ef;color:#153332}
+body>.mast{background:#102e2d;color:#fff;border:0;min-height:62px;box-shadow:0 2px 12px #0b29271a}
+.mast a{color:white;font:700 1.35rem Garden,sans-serif}.mast img{background:#fff;border-radius:10px;padding:4px;width:36px;height:36px}.mast span{color:#d8e5dd}
+.workspace{gap:clamp(14px,2vw,32px);padding:clamp(12px,2vw,32px)}
+.workspace>aside{background:#fff;border:1px solid #d1ddd6;border-radius:16px;box-shadow:none}
+.workspace>aside button{color:#29413c;border-radius:9px}.workspace>aside button.active{color:white;background:#1c5043}.workspace>aside button:hover:not(.active){background:#edf4ef;color:#17362d}.workspace>aside button:last-child{border-color:#d4ded7}
+.workspace :is(h1,h2,h3),.login h1{font-family:Garden,Tahoma,sans-serif;line-height:1.55}
+.workspace h2,.workspace .finance-pane h1,.workspace .cms-shell h1{font-size:clamp(1.5rem,2.4vw,2.35rem)}
+.workspace :is(.op-box,.cms-editor,.finance-pane dl,.op-filters),.login{background:#fff;border:1px solid #cfdbd5;border-radius:16px;padding:clamp(14px,1.7vw,24px)}
+.workspace .op-board>section{background:#e4ece7;border-radius:14px}.workspace .op-card{background:white;border-radius:10px;box-shadow:0 2px 6px #1233220a}
+.workspace table th{background:#e1ebe5;color:#193c30}.workspace table tbody tr:nth-child(even){background:#f7faf7}.workspace input,.workspace select,.workspace textarea{background:white;color:#19392d;border-color:#b9ccc0}
+.staff-menu{background:#31524a;border-color:#719082;color:white}.workspace .finance-pane button,.workspace .cms-shell button{border-radius:9px}
+@media(max-width:800px){body>.mast{min-height:56px}.workspace>aside.is-open{box-shadow:0 12px 24px #17352c21}}
