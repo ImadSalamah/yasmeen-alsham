@@ -7,9 +7,10 @@ const limits = {
 const fields = {
   site_content:['name','headline','intro','about','services_intro','address','landmark','phone','phone_alt','whatsapp','facebook','map_url'],
   products:['name','name_en','category','description','availability','image_url','featured','published','price_minor'],
+  home_slides:['caption','image_url','published'],
   gallery:['caption','image_url','published']
 };
-const required = {site_content:['name','headline','address','phone','whatsapp'],products:['name','category'],gallery:['caption','image_url']};
+const required = {site_content:['name','headline','address','phone','whatsapp'],products:['name','category'],home_slides:['caption','image_url'],gallery:['caption','image_url']};
 const nullable = new Set(['name_en','phone_alt','facebook','map_url','image_url','price_minor']);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (status,message) => { throw Object.assign(new Error(message),{status}); };

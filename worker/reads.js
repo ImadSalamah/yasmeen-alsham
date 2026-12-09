@@ -1,4 +1,4 @@
-const catalog=new Set(['site_content','products','gallery']);
+const catalog=new Set(['site_content','products','home_slides','gallery']);
 const operations=new Set(['farmers','orders','order_items','deliveries','order_status_history','audit_logs','profiles']);
 const finance=new Set(['finance_settings','finance_order_balances','finance_payment_register','finance_events']);
 export function fail(status,message){throw Object.assign(new Error(message),{status})}
@@ -7,7 +7,7 @@ export async function read(env,user,table,url){
  if(!catalog.has(table)&&!user)fail(403,'الدخول مخصص للموظفين');
  if(finance.has(table)&&!['admin','manager','finance'].includes(user?.role))fail(403,'صلاحية مالية مطلوبة');
  const p=url.searchParams,filters=[],values=[];
- if(['gallery','products'].includes(table)&&(!['admin','manager'].includes(user?.role)||p.get('published')==='eq.true'))filters.push('published=1');
+ if(['gallery','home_slides','products'].includes(table)&&(!['admin','manager'].includes(user?.role)||p.get('published')==='eq.true'))filters.push('published=1');
  if(table==='profiles'&&!['admin','manager'].includes(user.role)){filters.push('id=?');values.push(user.id)}
  if(user?.role==='staff'&&operations.has(table)&&table!=='profiles'){
  const scope={orders:'assigned_to=?',farmers:'id IN (SELECT farmer_id FROM orders WHERE assigned_to=?)',order_items:'order_id IN (SELECT id FROM orders WHERE assigned_to=?)',deliveries:'order_id IN (SELECT id FROM orders WHERE assigned_to=?)',order_status_history:'order_id IN (SELECT id FROM orders WHERE assigned_to=?)',audit_logs:'order_id IN (SELECT id FROM orders WHERE assigned_to=?)'};

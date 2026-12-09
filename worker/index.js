@@ -29,6 +29,12 @@ export default {async fetch(req,env){
  if(path==='/api/media'){if(!user)fail(403,'الدخول مطلوب');return await media(req,env,user,url)}
  if(!path.startsWith('/api/data/'))fail(404,'مسار غير موجود');
  const table=path.slice('/api/data/'.length);
+ if(table==='home_slides' && !(await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE name='home_slides' AND type='table'").first())){
+ await env.DB.batch([
+ env.DB.prepare("CREATE TABLE IF NOT EXISTS home_slides(id TEXT PRIMARY KEY,caption TEXT NOT NULL,image_url TEXT NOT NULL,published INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL)"),
+ env.DB.prepare("INSERT OR IGNORE INTO home_slides SELECT ?,COALESCE((SELECT caption FROM gallery WHERE published=1 ORDER BY updated_at DESC LIMIT 1),'نباتات المشتل'),COALESCE((SELECT image_url FROM gallery WHERE published=1 ORDER BY updated_at DESC LIMIT 1),?),1,?").bind('50000000-0000-4000-8000-000000000001',url.origin+'/assets/planting.webp','2026-01-01T00:00:00.000Z'),
+ env.DB.prepare("INSERT OR IGNORE INTO home_slides VALUES(?,?,?,1,?)").bind('50000000-0000-4000-8000-000000000002','شعار مشتل ياسمين الشام',url.origin+'/assets/brand.webp','2026-01-01T00:00:00.001Z')]);
+ }
  if(req.method==='GET'){
  if(table==='products' && !(await env.DB.prepare("SELECT 1 FROM catalog_releases WHERE version=1").first())){
  const origin=url.origin;
@@ -42,7 +48,7 @@ export default {async fetch(req,env){
  if(!['POST','PATCH'].includes(req.method))fail(405,'طلب غير مدعوم');
  const body=await req.json();
  if(!body||typeof body!=='object'||Array.isArray(body))fail(400,'بيانات غير صالحة');
- if(['products','gallery','site_content'].includes(table))return json(await content(req,env,user,table,url,body));
+ if(['products','gallery','home_slides','site_content'].includes(table))return json(await content(req,env,user,table,url,body));
  if(table.startsWith('rpc/finance_'))return json(await finance(req,env,user,table,url,body));
  if(table==='farmers'||table.startsWith('rpc/'))return json(await operations(req,env,user,table,url,body));
  fail(404,'المسار غير موجود');

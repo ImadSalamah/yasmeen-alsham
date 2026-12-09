@@ -1,6 +1,6 @@
 const categories=['أشتال الخضار','أشتال مطعّمة','نباتات الزينة','أشجار الفاكهة','أزهار ونباتات داخلية','بذور','أسمدة ومستلزمات زراعية','أنظمة الري','أدوات البستنة','أصص وأحواض'];
 const availability=[['inquire','للاستفسار'],['available','متوفر'],['seasonal','موسمي'],['unavailable','غير متوفر']];
-const sections={site_content:'بيانات المشتل',products:'كتالوج المنتجات',gallery:'معرض الصور'};
+const sections={site_content:'بيانات المشتل',products:'كتالوج المنتجات',home_slides:'صور الرئيسية',gallery:'معرض الصور'};
 const fields={
  site_content:[
  ['name','اسم المشتل','text',150,true],['headline','العنوان الرئيسي','text',180,true],['intro','مقدمة الصفحة الرئيسية','textarea',1200],
@@ -10,6 +10,7 @@ const fields={
  products:[['name','اسم المنتج','text',150,true],['name_en','الاسم بالإنجليزية','text',150],['category','الفئة',categories,0,true],
  ['description','الوصف','textarea',2500],['availability','التوفر',availability,0,true],['price','السعر بالشيكل (اختياري)','text',11],
  ['featured','عرض ضمن المنتجات المميزة','checkbox']],
+ home_slides:[['caption','وصف الصورة','text',240,true]],
  gallery:[['caption','وصف الصورة','text',240,true]]
 };
 const photoFields=[['image_url','رابط الصورة','url',2048],['upload','أو ارفع صورة للمشتل (حتى 6 ميغابايت)','file'],['published','نشر على الموقع العام','checkbox']];
