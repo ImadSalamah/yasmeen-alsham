@@ -21,11 +21,15 @@ async function readAll(db,query) {
   offset+=page.length
  }
 }
+function csvAmount(value){
+ const amount=BigInt(value)
+ return String(amount/100n)+'.'+String(amount%100n).padStart(2,'0')
+}
 function exportCsv(headers,rows) {
  const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"'
  const blob=new Blob(['\ufeff'+[headers,...rows].map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
  const url=URL.createObjectURL(blob),a=document.createElement('a')
- a.href=url;a.download='nursery-statement.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+ a.href=url;a.download='سجل-الدفعات-'+today()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 export async function render(ctx) {
  const {root,db,role}=ctx
@@ -91,7 +95,16 @@ export async function render(ctx) {
   root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;selected='';editing=false;paint()})
   root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{selected=b.dataset.id;editing=false;paint()})
   root.querySelector('[data-act="new"]').onclick=()=>{editing=true;selected='';paymentId=crypto.randomUUID();paint()}
-  root.querySelector('[data-act="csv"]').onclick=()=>exportCsv(['المزارع','رقم العملية','الطلب','التاريخ','الطريقة','المبلغ بوحدة العملة الصغرى','المحصّل بوحدة العملة الصغرى','المعلّق بوحدة العملة الصغرى','العملة'],ps.map(p=>[farmerName(p.farmer_id),p.id,orderNo(p.order_id),dateText(p.paid_on),methods[p.method],p.amount_minor,p.collected_minor,p.pending_minor,currency]))
+  root.querySelector('[data-act="csv"]').onclick=()=>{
+   const unit=currency==='ILS'?'شيكل':currency
+   const headers=['المزارع','البيان','تاريخ السند','طريقة الدفع','حالة السند','استحقاق الشيك','المبلغ ('+unit+')','المحصّل ('+unit+')','قيد التحصيل ('+unit+')']
+   const rows=ps.map(p=>[
+    farmerName(p.farmer_id),orderNo(p.order_id),dateText(p.paid_on),methods[p.method],
+    p.voided_at?'مبطل':statuses[p.check_status]??'محصّل',p.check_due?dateText(p.check_due):'',
+    csvAmount(p.amount_minor),csvAmount(p.collected_minor),csvAmount(p.pending_minor)
+   ])
+   exportCsv(headers,rows)
+  }
   if(editing) paymentForm()
   else if(selected)detail(ps.find(p=>p.id===selected))
  }
