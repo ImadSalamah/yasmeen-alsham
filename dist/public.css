@@ -69,3 +69,24 @@ body:has(.basket:not([hidden])) footer{padding-bottom:100px}
 .product .add{margin-top:auto}.product p{padding-bottom:12px}.product strong{padding-bottom:10px}
 .product-grid .product br{display:none}.product-grid .product:hover{border-color:#84aa90}
 body[data-page=products] .filters{background:#edf4eb;padding:18px;border-radius:18px}
+
+.product-grid .product{padding:16px;min-width:0;container-type:inline-size}
+.product-grid .product h3{font-size:1.22rem;line-height:1.55}
+.product-grid .product .sub{font-size:.84rem;margin-bottom:3px}
+.product-grid .product p{font-size:.92rem;line-height:1.65}
+.product-grid .product strong{font-size:1.18rem;margin-top:auto;padding:4px 0 10px}
+.product-grid .product strong small{font-size:.86rem;color:#50685c}
+.product-grid .product:has(.pick):not(:has(strong)) .pick{margin-top:auto}
+.pick{border-top:1px solid #e1eae4;padding-top:10px}
+.picktop,.pickrow,.counter{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.picktop{font-size:.9rem;margin-bottom:8px;color:#365448;font-weight:650}
+.counter{direction:ltr;gap:0;flex:1;min-width:0;background:#f1f6f2;border:1px solid #d5e2d9;border-radius:12px}
+.counter button,.counter input{border:none;background:transparent;color:#164734;height:46px;padding:0;text-align:center;font:inherit}
+.counter button{width:40px;font-size:1.3rem}
+.counter input{width:0;flex:1;min-width:50px;font-size:16px;appearance:textfield}
+.counter input::-webkit-inner-spin-button,.counter input::-webkit-outer-spin-button{-webkit-appearance:none}
+.pick .pickrow .add{margin:0;flex:1;padding:8px;white-space:nowrap;font-size:.95rem;font-weight:700}
+.pick .add:hover{background:#0a4334}
+.pick small{display:block;min-height:24px;font-weight:600;color:#21644a}
+@container(max-width:270px){.pickrow{flex-direction:column;align-items:stretch}.counter{flex:auto}}
+@media(max-width:620px){body .product-grid{grid-template-columns:minmax(0,1fr)}.product-grid .product img,.product-grid .art{aspect-ratio:16/9}}
