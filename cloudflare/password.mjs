@@ -22,7 +22,23 @@ function initialize(db) {
     'CREATE TABLE IF NOT EXISTS nursery_sessions(token TEXT PRIMARY KEY,id TEXT NOT NULL,expires INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS nursery_attempts(ip TEXT PRIMARY KEY,window INTEGER,count INTEGER)'
   ]);
-  return db.batch(statements.map(s=>db.prepare(s.trim())));
+  // One-time sample catalog. Keep edits, unpublished rows and later deletions intact.
+  const release=2026121101;
+  const samples=[
+    ['سماد عناصر صغرى','أسمدة ومستلزمات زراعية'],
+    ['سماد عضوي سائل','أسمدة ومستلزمات زراعية'],
+    ['بيتموس للتشتيل','أسمدة ومستلزمات زراعية'],
+    ['بيرلايت زراعي','أسمدة ومستلزمات زراعية'],
+    ['مرشّة يدوية للحديقة','أدوات البستنة'],
+    ['مرشّة ظهر','أدوات البستنة'],
+    ['فلتر ري شبكي','أنظمة الري'],
+    ['بذور خيار','بذور']
+  ];
+  return db.batch([...statements.map(s=>db.prepare(s.trim())),...samples.map(([name,category],i)=>
+    db.prepare("INSERT OR IGNORE INTO products(id,name,category,description,availability,published) SELECT ?,?,?,?,'inquire',1 WHERE NOT EXISTS(SELECT 1 FROM catalog_releases WHERE version=?) AND NOT EXISTS(SELECT 1 FROM products WHERE trim(name)=?)")
+      .bind('sample-dec26-'+i,name,category,'صنف توضيحي · تواصل معنا لتأكيد المواصفات والسعر والتوفر.',release,name)),
+    db.prepare('INSERT OR IGNORE INTO catalog_releases(version) VALUES(?)').bind(release)]);
+
 }
 export default {async fetch(request,env,ctx) {
   const url=new URL(request.url),path=url.pathname;
