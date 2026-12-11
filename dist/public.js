@@ -9,7 +9,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'
 function safe(s){try{const u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}}
 let content={...defaults},products=[],gallery=[],slides=[],slideTimer,loadError=false;
 const main=document.getElementById('main'),nav=document.getElementById('nav'),menu=document.querySelector('.menu');
-function wa(message){const n=String(content.whatsapp||'').replace(/\D/g,'').replace(/^00/,'');return /^[1-9]\d{7,14}$/.test(n)&&n!==defaults.whatsapp?'https://wa.me/'+n+'?text='+encodeURIComponent(message):'#contact'}
+function wa(message){const n=String(content.whatsapp||'').replace(/\D/g,'').replace(/^00/,'').replace(/^(970|972)0(?=5\d{8}$)/,'$1');return /^[1-9]\d{7,14}$/.test(n)&&n!==defaults.whatsapp?'https://wa.me/'+n+'?text='+encodeURIComponent(message):'#contact'}
 const link=(url,label,cl='btn',ico='')=>'<a class="'+cl+'" href="'+esc(url)+'">'+(ico?icon(ico):'')+esc(label)+'</a>';
 const servicesGrid=limit=>'<div class="service-grid">'+services.slice(0,limit).map(([n,d,i])=>'<article class="service">'+icon(i)+'<h3>'+n+'</h3><p>'+d+'</p>'+link(wa('مرحبا، أود الاستفسار عن خدمة '+n),'استفسر عن الخدمة','textlink')+'</article>').join('')+'</div>';
 const titleSection=(title,href,label)=>'<div class="section-head"><h2>'+title+'</h2>'+link(href,label,'textlink')+'</div>';
@@ -70,7 +70,7 @@ function showBag(){
  if(!rows.length)return;
  const f=bag.querySelector('form'),e=f.elements;
  for(const key of Object.keys(values))e.namedItem(key).value=values[key];
- const phone=String(content.whatsapp||'').replace(/\D/g,'').replace(/^00/,'');
+ const phone=String(content.whatsapp||'').replace(/\D/g,'').replace(/^00/,'').replace(/^(970|972)0(?=5\d{8}$)/,'$1');
  const ready=/^[1-9]\d{7,14}$/.test(phone)&&phone!==defaults.whatsapp;
  if(!ready)f.querySelector('.send').textContent='عرض الطلب للنسخ';
  function update(){
