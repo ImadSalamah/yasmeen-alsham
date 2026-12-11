@@ -90,3 +90,24 @@ body[data-page=products] .filters{background:#edf4eb;padding:18px;border-radius:
 .pick small{display:block;min-height:24px;font-weight:600;color:#21644a}
 @container(max-width:270px){.pickrow{flex-direction:column;align-items:stretch}.counter{flex:auto}}
 @media(max-width:620px){body .product-grid{grid-template-columns:minmax(0,1fr)}.product-grid .product img,.product-grid .art{aspect-ratio:16/9}}
+
+body .product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:stretch}
+body .product-grid .product{padding:12px;border-radius:16px;transform:none;box-shadow:none}
+.product-grid .product>:is(img,.art){position:relative;width:100%;height:clamp(150px,13vw,210px);min-height:0;max-height:none;aspect-ratio:auto;object-fit:cover;flex:none;margin:0 0 10px;padding:0;border-radius:10px;overflow:hidden}
+.product-grid .product .art:before,.product-grid .product .art:after{display:none}
+.product-grid .product .art svg{width:64px;height:64px}
+.product-grid .product h3{margin:2px 0;font-size:1.08rem}
+.product-grid .product p{margin:2px 0 8px;padding:0;font-size:.84rem;line-height:1.55}
+.product-grid .product strong{font-size:1.04rem;padding:4px 0 8px}
+.product-grid .product .sub{font-size:.78rem}
+.product-grid .pick{padding-top:8px}
+.product-grid .picktop{font-size:.84rem;margin-bottom:6px}
+.product-grid .pick .add{font-size:.88rem;min-height:42px}
+.product-grid .counter :is(input,button){height:40px}
+.product-grid .counter button{width:34px}
+.product-grid .pick small{font-size:.79rem;min-height:22px}
+@media(min-width:1600px){body .product-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:1150px){body .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){body .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:550px){body .product-grid{gap:8px}body .product-grid .product{padding:8px}.product-grid .product>:is(img,.art){height:112px}.product-grid .picktop{flex-wrap:wrap;gap:0}.product-grid .product h3{font-size:.98rem}.product-grid .product p{font-size:.77rem}.product-grid .counter button{width:30px}.product-grid .counter input{min-width:40px}}
+@media(max-width:339px){body .product-grid{grid-template-columns:1fr}}
