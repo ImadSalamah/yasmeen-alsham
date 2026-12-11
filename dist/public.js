@@ -1,5 +1,5 @@
 import {configured} from './api.js';
-const pages={home:'الرئيسية',about:'عن المشتل',products:'المنتجات',services:'خدماتنا',gallery:'المعرض',contact:'تواصل معنا'};
+const pages={home:'الرئيسية',about:'عن المشتل',products:'المتجر',services:'خدماتنا',gallery:'المعرض',contact:'تواصل معنا'};
 const defaults={name:'مشتل ياسمين الشام الزراعي',intro:'نُنتج الأشتال ونوفّر النباتات والمستلزمات الزراعية للمزارعين وأصحاب الحدائق في عقابا، طوباس.',about:'يجمع مشتل ياسمين الشام في عقابا بين إنتاج الأشتال ومتجر المستلزمات الزراعية. نعمل مع المزارعين وأصحاب الحدائق على اختيار ما يلائم الأرض والموسم، من الأشتال والبذور إلى مستلزمات الري والعناية بالنبات.',address:'عنوان المشتل',landmark:'',phone:'12025550101',phone_alt:'12025550102',whatsapp:'9712025550101',facebook:'https://example.org'};
 const cats=['أشتال الخضار','أشتال مطعّمة','نباتات الزينة','أشجار الفاكهة','أزهار ونباتات داخلية','بذور','أسمدة ومستلزمات زراعية','أنظمة الري','أدوات البستنة','أصص وأحواض'];
 const services=[['إنتاج الأشتال','تواصل معنا لتحديد الصنف والكمية وموعد الزراعة المطلوب.','sprout'],['تطعيم الأشتال','ناقش خيارات التطعيم المناسبة لمحصولك وظروف الزراعة.','leaf'],['استشارات زراعية','شاركنا تفاصيل محصولك وأسئلتك عن الزراعة والعناية بالنبات.','chat'],['إشراف فني على المشاتل','استفسر عن متابعة أعمال المشتل واحتياجات الإنتاج.','tree'],['تجهيز المزارع','حدّد احتياجات التجهيز قبل بدء الموسم الزراعي.','tools'],['أنظمة ومستلزمات الري','استفسر عن خيارات الري والتجهيزات المناسبة لمساحتك.','water']];
@@ -9,20 +9,21 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'
 function safe(s){try{const u=new URL(s);return u.protocol==='https:'?u.href:''}catch{return ''}}
 let content={...defaults},products=[],gallery=[],slides=[],slideTimer,loadError=false;
 const main=document.getElementById('main'),nav=document.getElementById('nav'),menu=document.querySelector('.menu');
-function wa(message){return 'https://wa.me/'+(String(content.whatsapp).replace(/\D/g,'')||defaults.whatsapp)+'?text='+encodeURIComponent(message)}
+function wa(message){const n=String(content.whatsapp||'').replace(/\D/g,'').replace(/^00/,'');return /^[1-9]\d{7,14}$/.test(n)&&n!==defaults.whatsapp?'https://wa.me/'+n+'?text='+encodeURIComponent(message):'#contact'}
 const link=(url,label,cl='btn',ico='')=>'<a class="'+cl+'" href="'+esc(url)+'">'+(ico?icon(ico):'')+esc(label)+'</a>';
 const servicesGrid=limit=>'<div class="service-grid">'+services.slice(0,limit).map(([n,d,i])=>'<article class="service">'+icon(i)+'<h3>'+n+'</h3><p>'+d+'</p>'+link(wa('مرحبا، أود الاستفسار عن خدمة '+n),'استفسر عن الخدمة','textlink')+'</article>').join('')+'</div>';
 const titleSection=(title,href,label)=>'<div class="section-head"><h2>'+title+'</h2>'+link(href,label,'textlink')+'</div>';
 const bandIcons=['sprout','leaf','pot','tree','pot','sprout','leaf','water','tools','pot'];
 const colors=['#e6edde','#f4e9d4','#e6ebe5','#f1e8da'];
 const band=(cat,i)=>'<a class="band" style="--t:'+colors[i%4]+'" href="#products?category='+encodeURIComponent(cat)+'">'+icon(bandIcons[i]||'leaf')+'<strong>'+esc(cat)+'</strong></a>';
-function productCards(rows){const statuses={available:'متوفر',seasonal:'موسمي',unavailable:'غير متوفر',inquire:'استفسر عن التوفر'};return '<div class="product-grid">'+rows.map(p=>'<article class="product">'+(safe(p.image_url)?'<img loading="lazy" src="'+esc(safe(p.image_url))+'" alt="'+esc(p.name)+'">':'')+'<div class="sub">'+esc(p.category)+' · '+esc(statuses[p.availability]||statuses.inquire)+'</div><h3>'+esc(p.name)+'</h3>'+(p.name_en?'<span lang="en">'+esc(p.name_en)+'</span>':'')+'<p>'+esc(p.description)+'</p>'+(p.price_minor!=null?'<strong>'+esc((Number(p.price_minor)/100).toFixed(2))+' ₪</strong><br>':'')+link(wa('مرحبا، أود الاستفسار عن '+p.name),'استفسر عبر واتساب','btn','chat')+'</article>').join('')+'</div>'}
+function productCards(rows){const statuses={available:'متوفر',seasonal:'موسمي',unavailable:'غير متوفر',inquire:'استفسر عن التوفر'};return '<div class="product-grid">'+rows.map(p=>'<article class="product">'+(safe(p.image_url)?'<img loading="lazy" src="'+esc(safe(p.image_url))+'" alt="'+esc(p.name)+'">':'<div class="art">'+icon(bandIcons[cats.indexOf(p.category)]||'leaf')+'</div>')+'<div class="sub">'+esc(p.category)+' · '+esc(statuses[p.availability]||statuses.inquire)+'</div><h3>'+esc(p.name)+'</h3>'+(p.name_en?'<span lang="en">'+esc(p.name_en)+'</span>':'')+'<p>'+esc(p.description)+'</p>'+(p.price_minor!=null?'<strong>'+esc((Number(p.price_minor)/100).toFixed(2))+' ₪</strong><br>':'')+buy(p)+'</article>').join('')+'</div>'}
 function home(){
+ const groups=allCats().filter(c=>products.some(p=>p.category===c)).map((c,i)=>[c,products.filter(p=>p.category===c).length+' من المنتجات',i%10]);if(!groups.length)groups.push(...groupsOld);
  const featured=products.filter(p=>p.featured);
  const photo=slides[0];
- const groups=[['أشتال الخضار','شتلات للموسم الزراعي',0],['أشجار الفاكهة','غراس للبستان والحديقة',3],['نباتات الزينة','نباتات للبيت والمساحات الخارجية',2],['أنظمة الري','تجهيزات الري وملحقاتها',7]];
+ const groupsOld=[['أشتال الخضار','شتلات للموسم الزراعي',0],['أشجار الفاكهة','غراس للبستان والحديقة',3],['نباتات الزينة','نباتات للبيت والمساحات الخارجية',2],['أنظمة الري','تجهيزات الري وملحقاتها',7]];
  return `<section class="cover wrap"><div class="cover-copy"><a class="place" href="#contact">${icon('pin')}${esc(content.address)}</a><h1>${esc(content.headline||content.name||defaults.name)}</h1><p>${esc(content.intro)}</p><div class="actions">${link('#products','تصفّح المنتجات','btn')}${link(wa('مرحبا، أود الاستفسار عن منتجات المشتل'),'استفسر عبر واتساب','quiet','chat')}</div></div><figure class="cover-photo"><img fetchpriority="high" src="${photo?esc(safe(photo.image_url)):'/assets/planting.webp'}" alt="${photo?esc(photo.caption):'نبات صغير في أصيص بين نباتات الزينة'}"></figure></section>
- <section class="wrap collection">${titleSection('دليل المنتجات','#products','كل الأقسام')}<div class="catalog-index">${groups.map(([name,desc,i])=>`<a href="#products?category=${encodeURIComponent(name)}">${icon(bandIcons[i])}<strong>${name}</strong><span>${desc}</span></a>`).join('')}</div></section>
+ <section class="wrap collection">${titleSection('دليل المنتجات','#products','كل الأقسام')}<div class="catalog-index">${groups.map(([name,desc,i])=>`<a href="#products?category=${encodeURIComponent(name)}">${icon(bandIcons[cats.indexOf(name)]||"leaf")}<strong>${esc(name)}</strong><span>${desc}</span></a>`).join('')}</div></section>
  ${featured.length?'<section class="section wrap">'+titleSection('اختيارات المشتل','#products','دليل المنتجات')+productCards(featured)+'</section>':''}
  <section class="services-feature"><div class="wrap feature-layout"><div><h2>الخدمات الزراعية</h2><p>${esc(content.services_intro||'إنتاج الأشتال وتطعيمها وتجهيز المزرعة للموسم.')}</p>${link('#services','كل الخدمات','textlink')}</div>${servicesGrid(3)}</div></section>
  <section class="wrap visit"><div><h2>زورونا في عقابا</h2><p>${esc(content.landmark)}</p></div>${link('#contact','العنوان والتواصل','btn')}</section>`;
@@ -44,8 +45,65 @@ function startSlides(){
    img.src=safe(slides[index].image_url);img.alt=slides[index].caption;fit();
  },5500);
 }
-function render(focus=false){clearInterval(slideTimer);let [route,query]=(location.hash.slice(1)||'home').split('?');if(route==='main')route='home';const valid=Object.hasOwn(pages,route),current=valid?route:'missing';document.body.dataset.page=current;nav.innerHTML=Object.entries(pages).map(([key,label])=>'<a href="#'+key+'"'+(key===current?' aria-current="page"':'')+'>'+label+'</a>').join('');nav.classList.remove('open');menu.setAttribute('aria-expanded','false');document.title=(pages[current]||'صفحة غير موجودة')+' | '+content.name;
-let body='';if(current==='home')body=home();else{const title=({products:'دليل المنتجات',about:'عن ياسمين الشام',services:'الخدمات الزراعية',gallery:'معرض المشتل',contact:'زيارة وتواصل'})[current]||'الصفحة غير موجودة';let inner='';if(current==='about')inner='<div class="about-grid"><div class="panel"><h2>قصتنا في عقابا</h2><p>'+esc(content.about)+'</p></div><div class="panel"><h2>لماذا ياسمين الشام؟</h2><ul><li>إنتاج الأشتال ومستلزمات الزراعة في مكان واحد.</li><li>تواصل مباشر للاستفسار عن الصنف والكمية قبل الزيارة.</li><li>خدمات تمتد من تجهيز المزرعة إلى الري والعناية بالنبات.</li></ul>'+link('#services','اكتشف خدماتنا','textlink')+'</div></div>';if(current==='services')inner='<p>'+esc(content.services_intro||'من تجهيز الأرض إلى العناية بالمحصول، تواصل معنا لترتيب الخدمة التي تحتاجها.')+'</p>'+servicesGrid(6);if(current==='products')inner=productPage(new URLSearchParams(query));if(current==='gallery')inner=gallery.some(g=>safe(g.image_url))?'<div class="gallery">'+gallery.filter(g=>safe(g.image_url)).map(g=>'<figure><a href="'+esc(safe(g.image_url))+'"><img loading="lazy" src="'+esc(safe(g.image_url))+'" alt="'+esc(g.caption||'صورة من المشتل')+'"></a><figcaption>'+esc(g.caption)+'</figcaption></figure>').join('')+'</div>':'<div class="empty"><p>لم تُنشر صور للمشتل بعد.</p>'+link(wa('مرحبا، ممكن أشوف صور الأصناف المتوفرة؟'),'اطلب صور الأصناف عبر واتساب','textlink')+'</div>';if(current==='contact')inner=contact();if(!valid)inner=link('#home','العودة إلى الرئيسية');body='<div class="wrap page"><div class="crumb">'+link('#home','الرئيسية','')+' / '+title+'</div><h1>'+title+'</h1>'+inner+'</div>'}
+const cartKey='yasmeen.basket.v1';
+let basket=new Map();
+try{basket=new Map(JSON.parse(localStorage.getItem(cartKey)||'[]').filter(([id,n])=>typeof id==='string'&&Number.isInteger(n)&&n>0&&n<=99999))}catch{}
+const floating=document.createElement('button'),bag=document.createElement('dialog');
+floating.className='basket';bag.className='bag';bag.setAttribute('aria-label','سلة الطلب');document.body.append(floating,bag);
+const lines=()=>products.filter(p=>basket.has(String(p.id))&&p.availability!=='unavailable');
+const money=n=>(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₪';
+function syncBag(){
+ try{localStorage.setItem(cartKey,JSON.stringify([...basket]))}catch{}
+ floating.innerHTML='سلة الطلب <b>'+lines().length+'</b>';
+ floating.hidden=!lines().length&&document.body.dataset.page!=='products';
+}
+function buy(p){return p.availability==='unavailable'?'': '<button class="btn add" data-buy="'+esc(p.id)+'">أضف للسلة ＋</button>'}
+function totalLabel(rows){
+ const partial=rows.some(p=>p.price_minor==null);
+ return rows.every(p=>p.price_minor==null)?'السعر بعد التأكيد':(partial?'مجموع الأصناف المسعّرة فقط':'المجموع التقديري')+' · '+money(rows.reduce((s,p)=>s+(p.price_minor??0)*basket.get(String(p.id)),0))
+}
+function showBag(){
+ const rows=lines(),old=bag.querySelector('form'),values=old?Object.fromEntries(new FormData(old)):{};
+ bag.innerHTML='<div class="baghead"><h2>سلة الطلب</h2><button aria-label="إغلاق" data-close>×</button></div>'+(rows.length?'<form>'+rows.map((p,i)=>'<section><strong>'+esc(p.name)+'</strong><button type="button" data-remove="'+i+'">حذف</button><div class="qty"><button type="button" aria-label="إنقاص" data-step="-1">−</button><input aria-label="كمية '+esc(p.name)+'" type="number" required min="1" max="99999" value="'+basket.get(String(p.id))+'" data-line="'+i+'"><button type="button" aria-label="زيادة" data-step="1">+</button><span>'+(p.price_minor==null?'استفسار':money(p.price_minor)+' للوحدة')+'</span></div></section>').join('')+
+ '<h3></h3><p>نؤكد السعر والتوفر وأجرة التوصيل معك قبل اعتماد الطلب.</p><label>الاسم<input required maxlength="60" name="customer" autocomplete="name"></label><label>طريقة الاستلام<select name="mode"><option>استلام من المشتل</option><option>طلب توصيل</option></select></label><label id="area">المدينة أو القرية<input name="area" maxlength="90"></label><label>ملاحظات<input name="note" maxlength="200"></label><button class="btn send">متابعة عبر واتساب</button><textarea readonly aria-label="نص الطلب" hidden></textarea><small role="status"></small></form>':'<p>سلّتك فارغة</p>')+'<a href="#products" data-close>متابعة التسوق</a>';
+ if(!bag.open)bag.showModal();
+ if(!rows.length)return;
+ const f=bag.querySelector('form'),e=f.elements;
+ for(const key of Object.keys(values))e.namedItem(key).value=values[key];
+ const phone=String(content.whatsapp||'').replace(/\D/g,'').replace(/^00/,'');
+ const ready=/^[1-9]\d{7,14}$/.test(phone)&&phone!==defaults.whatsapp;
+ if(!ready)f.querySelector('.send').textContent='عرض الطلب للنسخ';
+ function update(){
+ f.querySelector('h3').textContent=totalLabel(rows);
+ const delivery=e.mode.selectedIndex===1;
+ e.area.required=delivery;e.area.parentElement.hidden=!delivery;
+ f.querySelector('textarea').hidden=true;f.querySelector('small').textContent='';
+ }
+ update();
+ f.oninput=ev=>{
+ const input=ev.target;
+ if(input.hasAttribute('data-line')&&input.validity.valid){basket.set(String(rows[input.dataset.line].id),Number(input.value));syncBag()}
+ update()
+ };
+ f.onclick=ev=>{
+ const d=ev.target.dataset;
+ if(d.step){const input=ev.target.parentElement.querySelector('input');input.value=Math.max(1,Math.min(99999,(Number(input.value)||0)+Number(d.step)));input.dispatchEvent(new Event('input',{bubbles:true}))}
+ if(d.remove!=null){basket.delete(String(rows[d.remove].id));syncBag();showBag()}
+ };
+ f.onsubmit=ev=>{
+ ev.preventDefault();
+ const msg=['طلب من ياسمين الشام',e.customer.value.trim(),...rows.map(p=>p.name+' × '+basket.get(String(p.id))+(p.price_minor==null?' (استفسار)':' · '+money(p.price_minor*basket.get(String(p.id))))),totalLabel(rows),e.mode.value+(e.area.required?' · '+e.area.value:''),e.note.value,'يرجى تأكيد التوفر والسعر'].join('\n');
+ const url='https://wa.me/'+phone+'?text='+encodeURIComponent(msg);
+ const box=f.querySelector('textarea');box.value=msg;box.hidden=false;
+ if(ready&&url.length<7500){window.open(url,'_blank','noopener,noreferrer');f.querySelector('small').textContent='اضغط إرسال داخل واتساب لإتمام الطلب.'}
+ else{box.select();f.querySelector('small').textContent='انسخ النص وشاركه مع المشتل. '+(!ready?'رقم واتساب غير مهيأ بعد.':'الطلب طويل.')}
+ };
+}
+floating.onclick=showBag;
+bag.onclick=ev=>{if(ev.target.hasAttribute('data-close'))bag.close()};
+main.addEventListener('click',ev=>{const button=ev.target.closest('[data-buy]');if(!button)return;const id=button.dataset.buy;basket.set(id,Math.min(99999,(basket.get(id)||0)+1));syncBag();showBag()});
+function render(focus=false){clearInterval(slideTimer);let [route,query]=(location.hash.slice(1)||'home').split('?');if(route==='main')route='home';const valid=Object.hasOwn(pages,route),current=valid?route:'missing';document.body.dataset.page=current;syncBag();nav.innerHTML=Object.entries(pages).map(([key,label])=>'<a href="#'+key+'"'+(key===current?' aria-current="page"':'')+'>'+label+'</a>').join('');nav.classList.remove('open');menu.setAttribute('aria-expanded','false');document.title=(pages[current]||'صفحة غير موجودة')+' | '+content.name;
+let body='';if(current==='home')body=home();else{const title=({products:'متجر المشتل',about:'عن ياسمين الشام',services:'الخدمات الزراعية',gallery:'معرض المشتل',contact:'زيارة وتواصل'})[current]||'الصفحة غير موجودة';let inner='';if(current==='about')inner='<div class="about-grid"><div class="panel"><h2>قصتنا في عقابا</h2><p>'+esc(content.about)+'</p></div><div class="panel"><h2>لماذا ياسمين الشام؟</h2><ul><li>إنتاج الأشتال ومستلزمات الزراعة في مكان واحد.</li><li>تواصل مباشر للاستفسار عن الصنف والكمية قبل الزيارة.</li><li>خدمات تمتد من تجهيز المزرعة إلى الري والعناية بالنبات.</li></ul>'+link('#services','اكتشف خدماتنا','textlink')+'</div></div>';if(current==='services')inner='<p>'+esc(content.services_intro||'من تجهيز الأرض إلى العناية بالمحصول، تواصل معنا لترتيب الخدمة التي تحتاجها.')+'</p>'+servicesGrid(6);if(current==='products')inner=productPage(new URLSearchParams(query));if(current==='gallery')inner=gallery.some(g=>safe(g.image_url))?'<div class="gallery">'+gallery.filter(g=>safe(g.image_url)).map(g=>'<figure><a href="'+esc(safe(g.image_url))+'"><img loading="lazy" src="'+esc(safe(g.image_url))+'" alt="'+esc(g.caption||'صورة من المشتل')+'"></a><figcaption>'+esc(g.caption)+'</figcaption></figure>').join('')+'</div>':'<div class="empty"><p>لم تُنشر صور للمشتل بعد.</p>'+link(wa('مرحبا، ممكن أشوف صور الأصناف المتوفرة؟'),'اطلب صور الأصناف عبر واتساب','textlink')+'</div>';if(current==='contact')inner=contact();if(!valid)inner=link('#home','العودة إلى الرئيسية');body='<div class="wrap page"><div class="crumb">'+link('#home','الرئيسية','')+' / '+title+'</div><h1>'+title+'</h1>'+inner+'</div>'}
 main.innerHTML=(loadError?'<p class="data-error" role="status">تعذّر تحميل آخر تحديث للمحتوى. يمكنك الاستفسار عبر الهاتف أو واتساب.</p>':'')+body;if(current==='home')startSlides();document.getElementById('foot-location').textContent=content.address;if(current==='products'){document.getElementById('q').oninput=filter;document.getElementById('category').onchange=filter;filter()}if(current==='contact')document.getElementById('enquiry').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);location.href=wa('مرحبا، أنا '+data.get('name')+'\n'+data.get('topic')+'\n'+data.get('message'))};if(focus){main.focus({preventScroll:true});window.scrollTo(0,0)}}
 nav.addEventListener('click',e=>{if(e.target.closest('a')&&nav.classList.contains('open')){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');main.focus({preventScroll:true})}});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('header')&&nav.classList.contains('open')){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}});
