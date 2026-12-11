@@ -30,7 +30,7 @@ const titleSection=(title,href,label)=>'<div class="section-head"><h2>'+title+'<
 const bandIcons=['sprout','leaf','pot','tree','pot','sprout','leaf','water','tools','pot'];
 const colors=['#e6edde','#f4e9d4','#e6ebe5','#f1e8da'];
 const band=(cat,i)=>'<a class="band" style="--t:'+colors[i%4]+'" href="#products?category='+encodeURIComponent(cat)+'">'+icon(bandIcons[i]||'leaf')+'<strong>'+esc(cat)+'</strong></a>';
-function productCards(rows){const statuses={available:'متوفر',seasonal:'موسمي',unavailable:'غير متوفر',inquire:'استفسر عن التوفر'};return '<div class="product-grid">'+rows.map(p=>'<article class="product">'+(safe(p.image_url)?'<img loading="lazy" src="'+esc(safe(p.image_url))+'" alt="'+esc(p.name)+'">':'<div class="art">'+icon(bandIcons[cats.indexOf(p.category)]||'leaf')+'</div>')+'<div class="sub">'+esc(p.category)+' · '+esc(statuses[p.availability]||statuses.inquire)+'</div><h3>'+esc(p.name)+'</h3>'+(p.name_en?'<span lang="en">'+esc(p.name_en)+'</span>':'')+'<p>'+esc((p.description||'').replace(unitTag,''))+'</p>'+(p.price_minor!=null?'<strong>'+esc((Number(p.price_minor)/100).toFixed(2))+' ₪ <small>/ '+saleUnit(p)+'</small></strong><br>':'')+buy(p)+'</article>').join('')+'</div>'}
+function productCards(rows){const statuses={available:'متوفر',seasonal:'موسمي',unavailable:'غير متوفر',inquire:'استفسر عن التوفر'};return '<div class="product-grid">'+rows.map(p=>'<article class="product">'+(safe(p.image_url)?'<img loading="lazy" src="'+esc(safe(p.image_url))+'" alt="'+esc(p.name)+'">':'<div class="art">'+icon(bandIcons[cats.indexOf(p.category)]||'leaf')+'</div>')+'<div class="sub">'+esc(p.category)+' · '+esc(statuses[p.availability]||statuses.inquire)+'</div><h3>'+esc(p.name)+'</h3>'+(p.name_en?'<span lang="en">'+esc(p.name_en)+'</span>':'')+'<p>'+esc((p.description||'').replace(unitTag,''))+'</p>'+(p.price_minor!=null?'<strong>'+esc((Number(p.price_minor)/100).toFixed(2))+' ₪ <small>/ '+saleUnit(p)+'</small></strong><br>':'<strong>السعر عند الطلب</strong>')+buy(p)+'</article>').join('')+'</div>'}
 function home(){
  const groups=allCats().filter(c=>products.some(p=>p.category===c)).map((c,i)=>[c,products.filter(p=>p.category===c).length+' من المنتجات',i%10]);if(!groups.length)groups.push(...groupsOld);
  const featured=products.filter(p=>p.featured);
@@ -74,9 +74,20 @@ function syncBag(){
 const measure=p=>saleUnit(p)==='100 مل'?'مل':saleUnit(p);
 const basis=p=>saleUnit(p)==='100 مل'?100:1;
 const lineAmount=(p,n)=>Math.round(p.price_minor*n/basis(p));
+function quantityStatus(p,n){return n?'✓ في السلة: '+n+' '+measure(p):''}
+function reflectCard(p){
+ const id=String(p.id),input=document.getElementById('pick-'+id);
+ if(!input)return;
+ const pick=input.closest('.pick'),saved=basket.get(id);
+ input.value=saved||basis(p);
+ pick.querySelector('small').textContent=quantityStatus(p,saved);
+ pick.querySelector('button.add').textContent=saved?'تحديث الكمية':'أضف للسلة';
+ pick.querySelector('output').textContent=saved&&p.price_minor!=null?money(lineAmount(p,saved)):'';
+}
 function buy(p){
+ const saved=basket.get(String(p.id));
  if(p.availability==='unavailable')return '';
- return '<div class="pick"><div class="picktop"><label for="pick-'+esc(p.id)+'">الكمية ('+measure(p)+')</label><output></output></div><div class="pickrow"><div class="counter"><button type="button" data-delta="-1" aria-label="إنقاص الكمية">−</button><input id="pick-'+esc(p.id)+'" aria-label="كمية '+esc(p.name)+'" type="number" inputmode="numeric" min="1" max="99999" required value="'+basis(p)+'"><button type="button" data-delta="1" aria-label="زيادة الكمية">+</button></div><button class="btn add" data-buy="'+esc(p.id)+'">أضف للسلة</button></div><small role="status"></small></div>'
+ return '<div class="pick"><div class="picktop"><label for="pick-'+esc(p.id)+'">الكمية ('+measure(p)+')</label><output>'+(saved&&p.price_minor!=null?money(lineAmount(p,saved)):'')+'</output></div><div class="pickrow"><div class="counter"><button type="button" data-delta="-1" aria-label="إنقاص الكمية">−</button><input id="pick-'+esc(p.id)+'" aria-label="كمية '+esc(p.name)+'" type="number" inputmode="numeric" min="1" max="99999" required value="'+(saved||basis(p))+'" ><button type="button" data-delta="1" aria-label="زيادة الكمية">+</button></div><button class="btn add" data-buy="'+esc(p.id)+'">'+(saved?'تحديث الكمية':'أضف للسلة')+'</button></div><small role="status">'+quantityStatus(p,saved)+'</small></div>'
 }
 function totalLabel(rows){
  const partial=rows.some(p=>p.price_minor==null);
@@ -102,13 +113,13 @@ function showBag(){
  update();
  f.oninput=ev=>{
  const input=ev.target;
- if(input.hasAttribute('data-line')&&input.validity.valid){basket.set(String(rows[input.dataset.line].id),Number(input.value));syncBag()}
+ if(input.hasAttribute('data-line')&&input.validity.valid){basket.set(String(rows[input.dataset.line].id),Number(input.value));reflectCard(rows[input.dataset.line]);syncBag()}
  update()
  };
  f.onclick=ev=>{
  const d=ev.target.dataset;
  if(d.step){const input=ev.target.parentElement.querySelector('input');input.value=Math.max(1,Math.min(99999,(Number(input.value)||0)+Number(d.step)));input.dispatchEvent(new Event('input',{bubbles:true}))}
- if(d.remove!=null){basket.delete(String(rows[d.remove].id));syncBag();showBag()}
+ if(d.remove!=null){basket.delete(String(rows[d.remove].id));reflectCard(rows[d.remove]);syncBag();showBag()}
  };
  f.onsubmit=ev=>{
  ev.preventDefault();
@@ -129,13 +140,11 @@ function pickChange(ev){
   if(!ev.target.dataset.delta)return;
   input.value=Math.max(1,Math.min(99999,(Number(input.value)||0)+Number(ev.target.dataset.delta)))
  }
- feedback.textContent='';
+ feedback.textContent=basket.has(id)&&Number(input.value)!==basket.get(id)?'اضغط تحديث الكمية للحفظ':quantityStatus(p,basket.get(id));
  const n=input.valueAsNumber;
  pick.querySelector('output').textContent=input.validity.valid&&p.price_minor!=null?money(lineAmount(p,n)):'';
  if(ev.target!==button||!input.reportValidity())return;
- const count=(basket.get(id)||0)+n;
- if(count>99999){feedback.textContent='الحد الأقصى 99,999 لكل صنف';return}
- basket.set(id,count);syncBag();feedback.textContent='✓ في السلة الآن '+count+' '+measure(p);
+ basket.set(id,n);syncBag();reflectCard(p);
 }
 main.addEventListener('click',pickChange);
 main.addEventListener('input',pickChange);
