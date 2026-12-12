@@ -1,18 +1,5 @@
-const salesUnits=['حبة','شتلة','شجرة','عبوة','ظرف','كيس','صينية','لفة','متر','غرام','كغم','مل','100 مل','لتر'];
-const unitTag=/(?:^|\n)وحدة البيع: ([^\n]+)$/;
-function saleUnit(p){
- const explicit=p.description?.match(unitTag)?.[1];
- if(salesUnits.includes(explicit))return explicit;
- if(/^عبوة|\d+\s*(مل|لتر)/.test(p.name))return 'عبوة';
- if(/^ظرف|^بذور/.test(p.name))return 'ظرف';
- if(/خرطوم/.test(p.name))return 'لفة';
- if(/كغم/.test(p.name))return 'كيس';
- if(p.name==='سماد عضوي سائل'&&p.price_minor==null)return 'مل';
- if(/^أشتال/.test(p.category))return 'شتلة';
- if(p.category==='أشجار الفاكهة')return 'شجرة';
- return 'حبة'
-}
-const categories=['أشتال الخضار','أشتال مطعّمة','نباتات الزينة','أشجار الفاكهة','أزهار ونباتات داخلية','بذور','أسمدة ومستلزمات زراعية','أنظمة الري','أدوات البستنة','أصص وأحواض'];
+import {departments,units as salesUnits,prepare,maxQty} from '../catalog.js?v=cf19';
+const categories=Object.values(departments).flat();
 const availability=[['inquire','للاستفسار'],['available','متوفر'],['seasonal','موسمي'],['unavailable','غير متوفر']];
 const sections={site_content:'بيانات المشتل',products:'كتالوج المنتجات',home_slides:'صور الرئيسية',gallery:'معرض الصور'};
 const fields={
@@ -22,7 +9,7 @@ const fields={
  ['landmark','أقرب معلم','text',250],['phone','الهاتف الأساسي','tel',16,true],['phone_alt','الهاتف الإضافي','tel',16],
  ['whatsapp','رقم واتساب مع رمز الدولة','tel',15,true],['facebook','رابط فيسبوك','url',2048],['map_url','رابط الخريطة','url',2048]],
  products:[['name','اسم المنتج','text',150,true],['name_en','الاسم بالإنجليزية','text',150],['category','الفئة',categories,0,true],
- ['description','الوصف','textarea',2500],['availability','التوفر',availability,0,true],['saleUnit','وحدة البيع والتسعير',salesUnits,0,true],['price','سعر الوحدة بالشيكل (اختياري)','text',11],
+ ['description','الوصف','textarea',2500],['availability','التوفر',availability,0,true],['saleUnit','وحدة البيع والتسعير',salesUnits,0,true],['limit','أقصى كمية في الطلب الواحد','text',5,true],['price','سعر الوحدة بالشيكل (اختياري)','text',11],
  ['featured','عرض ضمن المنتجات المميزة','checkbox']],
  home_slides:[['caption','وصف الصورة','text',240,true]],
  gallery:[['caption','وصف الصورة','text',240,true]]
@@ -62,6 +49,7 @@ function addField(form,[key,label,type,max,required],row) {
  else if(row[key]!=null)control.value=row[key];
  if(type==='url')control.pattern='https://.+';
  if(type==='tel')control.pattern=key==='whatsapp'?'[1-9][0-9]{6,14}':'[+]?[0-9]{7,15}';
+ if(key==='limit'){control.inputMode='numeric';control.pattern='[1-9][0-9]{0,4}'}
  if(key==='price')control.inputMode='decimal';
  group.append(control);
  if(key==='image_url'){
@@ -81,9 +69,20 @@ function editor(ctx,section,row,change,show) {
  const form=el('form',null,{class:'cms-editor'});
  const defs=section==='site_content'?fields[section]:fields[section].concat(photoFields);
  const initial={...row};
- if(section==='products'){initial.saleUnit=saleUnit(row);initial.description=(row.description||'').replace(unitTag,'')}
+ if(section==='products'){
+  const product=prepare(row.id?row:{category:categories[0]});
+  initial.saleUnit=product.sale_unit;initial.description=product.description;initial.limit=maxQty(product);
+  if(row.category&&!categories.includes(row.category))categories.push(row.category);
+ }
  if(row.price_minor!=null)initial.price=Math.floor(row.price_minor/100)+'.'+String(row.price_minor%100).padStart(2,'0');
  for(const def of defs)addField(form,def,initial);
+ if(section==='products'){
+  const field=k=>form.elements.namedItem(k);
+  const help=el('p','',{class:'saleHint',role:'status'});
+  function update(){const u=field('saleUnit').value;help.textContent='سعر كل '+u+': '+(field('price').value?field('price').value+' ₪':'حسب الاستفسار')+' · الحد لكل طلب: '+field('limit').value+' '+(u==='100 مل'?'مل':u)}
+  if(!row.id)field('category').onchange=()=>{const product=prepare({category:field('category').value});field('saleUnit').value=product.sale_unit;field('limit').value=maxQty(product);update()};
+  form.addEventListener('input',update);form.append(help);update();
+ }
  const feedback=el('p','',{role:'status'});
  const submit=el('button','حفظ التغييرات',{type:'submit'});
  form.append(submit);
@@ -97,12 +96,12 @@ function editor(ctx,section,row,change,show) {
    for(const [key,,type] of defs){
     const input=form.elements.namedItem(key);if(type==='file')continue;
     const value=type==='checkbox'?input.checked:input.value.trim();
-    if(key==='saleUnit')continue;
+    if(key==='saleUnit'||key==='limit')continue;
     if(key==='price')body.price_minor=priceMinor(value);
     else body[key]=['image_url','phone_alt','facebook','map_url'].includes(key)&&!value?null:value;
    }
    if(section==='products'){
-    body.description=(body.description+'\nوحدة البيع: '+form.elements.saleUnit.value).trim();
+    body.description=(body.description+'\nوحدة البيع: '+form.elements.saleUnit.value+'\nحد الطلب: '+form.elements.limit.value).trim();
     if(body.description.length>2500)throw Error('اختصر وصف المنتج قليلاً لحفظ وحدة البيع.')
    }
    const file=form.elements.namedItem('upload')?.files[0];
@@ -121,7 +120,7 @@ function editor(ctx,section,row,change,show) {
  show(form);
 }
 export async function render(ctx) {
- if(!document.getElementById('cms-styles'))document.head.append(el('link',null,{id:'cms-styles',rel:'stylesheet',href:'/admin/content.css'}));
+ if(!document.getElementById('cms-styles'))document.head.append(el('link',null,{id:'cms-styles',rel:'stylesheet',href:'/admin/content.css?v=cf19'}));
  ctx.root.replaceChildren();
  if(!['admin','manager'].includes(ctx.role)){ctx.root.append(el('p','إدارة المحتوى متاحة لإدارة المشتل.'));return}
  const shell=el('section',null,{class:'cms-shell'});
@@ -143,8 +142,30 @@ export async function render(ctx) {
    }
    const list=el('div',null);list.append(button(section==='products'?'إضافة منتج':'إضافة صورة',()=>editor(ctx,section,{},change,show)));
    if(!rows.length)list.append(el('p',section==='products'?'لا توجد منتجات مسجلة بعد.':'لا توجد صور مسجلة بعد.'));
+   const entries=[];
+   if(section==='products'){
+    const search=el('input',null,{type:'search',placeholder:'بحث بالاسم أو الفئة أو الوصف','aria-label':'بحث في الكتالوج'});
+    const status=el('select',null,{'aria-label':'حالة التوفر'});
+    for(const [value,title] of [['','كل حالات التوفر'],...availability])status.append(el('option',title,{value}));
+    const count=el('span','عدد المنتجات: '+rows.length,{role:'status'});
+    const run=()=>{
+     let n=0;
+     for(const [row,entry] of entries){
+      entry.hidden=!!((status.value&&row.availability!==status.value)||![row.name,row.name_en,row.category,row.description].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
+      if(!entry.hidden)n++;
+     }
+     count.textContent='عدد المنتجات: '+n;
+    };
+    search.oninput=status.onchange=run;
+    const tools=el('div',null,{class:'catalog-tools'});
+    tools.append(search,status,count);list.append(tools);
+   }
    for(const row of rows){
-    const entry=el('p',null);entry.append(button((row.name||row.caption)+' · '+(row.published?'منشور':'مسودة'),()=>editor(ctx,section,row,change,show)));list.append(entry);
+    const entry=el('p',null);entry.append(button((row.name||row.caption)+' · '+(row.published?'منشور':'مسودة'),()=>editor(ctx,section,row,change,show)));if(section==='products'){
+     entries.push([row,entry]);
+     entry.append(el('span','  '+row.category+' · '+(availability.find(([key])=>key===row.availability)?.[1]||'للاستفسار')));
+    }
+    list.append(entry);
    }
    show(list);
   }catch(error){if(token===sequence){notice.textContent=error.message;show(button('إعادة المحاولة',()=>change(section)))}}
