@@ -1,3 +1,4 @@
+import {matchesSearch} from './search.js?v=cf20';
 import {minorUnits,displayAmount,accountTotals} from './finance-money.mjs'
 const css=document.createElement('link')
 css.rel='stylesheet';css.href='/admin/finance.css';document.head.append(css)
@@ -38,7 +39,7 @@ export async function render(ctx) {
  let farmers,orders,receipts,events,currency,paymentId,orderLabels,cropsByOrder
  async function reload() {
   const data=await Promise.all([
-   readAll(db,'farmers?select=id,full_name&order=id'),readAll(db,'finance_order_balances?select=*&order=order_number.desc'),
+   readAll(db,'farmers?select=id,full_name,phone,location&order=id'),readAll(db,'finance_order_balances?select=*&order=order_number.desc'),
    readAll(db,'finance_payment_register?select=*&order=paid_on.desc,id'),readAll(db,'finance_events?select=*&order=id.desc'),
    db('finance_settings?select=currency'),readAll(db,'order_items?select=order_id,crop,requested,unit&order=id')])
   ;[farmers,orders,receipts,events]=data
@@ -63,15 +64,51 @@ export async function render(ctx) {
   const fs=orders.filter(o=>!farmer||o.farmer_id===farmer),ps=receipts.filter(p=>!farmer||p.farmer_id===farmer)
   const sums=accountTotals(fs,ps)
   const checks=ps.filter(p=>p.method==='check'&&!p.voided_at&&['received','deposited'].includes(p.check_status)).sort((a,b)=>a.check_due.localeCompare(b.check_due))
-  root.innerHTML=`<section class="finance-pane"><h1>الحسابات والتحصيل</h1><label>كشف حساب المزارع <select id="finFarmer"><option value="">جميع المزارعين</option>${farmerOptions()}</select></label>
+  root.innerHTML=`<section class="finance-pane"><h1>الحسابات والتحصيل</h1><div class="account-filter">
+  <span id="farmerCaption">كشف حساب المزارع</span>
+  <button type="button" id="finFarmer" aria-expanded="false" aria-controls="farmerChoices" aria-labelledby="farmerCaption finFarmer">${esc(farmerName(farmer)||'جميع المزارعين')}</button>
+  <div id="farmerChoices" hidden>
+    <input type="search" aria-label="بحث عن مزارع" placeholder="الاسم أو الهاتف أو المنطقة" autocomplete="off">
+    <div class="farmer-results"></div>
+  </div></div>
   <dl><dt>قيمة الطلبات المسعّرة</dt><dd>${money(sums.due)}</dd><dt>المبلغ المحصّل</dt><dd>${money(sums.received)}</dd><dt>شيكات قيد التحصيل</dt><dd>${money(sums.pending)}</dd><dt>${farmer?'رصيد الحساب':'صافي جميع الحسابات'}</dt><dd>${farmer?balanceLabel(sums.balance):money(sums.balance)}</dd></dl>
   ${sums.unpriced?'<p>توجد طلبات بانتظار التسعير. الرصيد المعروض مؤقت.</p>':''}
   ${sums.pending>0n?'<p>الشيك المستلم يبقى قيد التحصيل. بعد تأكيد البنك، افتح تفاصيل الشيك وغيّر حالته إلى «محصّل» ليُخصم من الرصيد.</p>':''}
   <p><button data-act="new">تسجيل سند قبض</button> <button data-act="csv">تصدير سجل الدفعات CSV</button></p>
   <div role="group" aria-label="عرض الحسابات">${Object.entries({statement:'كشف الحساب',orders:'تفاصيل الطلبات',payments:'سندات القبض',checks:'الشيكات المستحقة',history:'سجل التعديلات'}).map(([k,v])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${v}</button>`).join(' ')}</div>
   <div id="finForm"></div><div id="finBody"></div><p id="finError" role="alert"></p></section>`
-  root.querySelector('#finFarmer').value=farmer
-  root.querySelector('#finFarmer').onchange=e=>{farmer=e.target.value;selected='';editing=false;paint()}
+  const toggle=root.querySelector('#finFarmer'), panel=root.querySelector('#farmerChoices')
+  const search=panel.querySelector('input'), results=panel.querySelector('.farmer-results')
+  function filterFarmers(){
+   const found=farmers.filter(f=>matchesSearch([f.full_name,f.phone,f.location],search.value))
+   const choice=(id,name,info='')=>`<button type="button" data-choice="${esc(id)}" aria-pressed="${id===farmer}">${esc(name)}<small>${esc(info)}</small></button>`
+   results.innerHTML=(search.value.trim()?'':choice('','جميع المزارعين'))+
+    found.map(f=>choice(f.id,f.full_name,[f.location,f.phone].filter(Boolean).join(' · '))).join('')+
+    (!found.length?'<p role="status">لا يوجد مزارع مطابق</p>':'')
+   results.scrollTop=0
+  }
+  function expand(open){
+   toggle.setAttribute('aria-expanded',String(open))
+   panel.hidden=!open
+   if(open){search.value='';filterFarmers();search.focus()}else toggle.focus()
+  }
+  toggle.onclick=()=>expand(panel.hidden)
+  search.oninput=filterFarmers
+  panel.onkeydown=e=>{
+   if(e.key==='Escape'){e.preventDefault();expand(false)}
+   if(e.target===search && e.key==='Enter' && results.childElementCount===1){e.preventDefault();results.querySelector('button')?.click()}
+   if(['ArrowDown','ArrowUp'].includes(e.key)){
+    e.preventDefault()
+    const items=[...results.querySelectorAll('button')]
+    const next=items.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)
+    if(next<0)search.focus();else items[next]?.focus()
+   }
+  }
+  results.onclick=e=>{
+   const pick=e.target.closest('[data-choice]')
+   if(!pick)return
+   farmer=pick.dataset.choice;selected='';editing=false;paint();root.querySelector('#finFarmer').focus()
+  }
   const body=root.querySelector('#finBody')
   if(tab==='statement' && !farmer){
    const accounts=farmers.map(f=>{

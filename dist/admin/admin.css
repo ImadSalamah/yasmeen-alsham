@@ -81,3 +81,21 @@ aside :focus-visible{outline-color:#d4ed95}
 
 @media(max-width:800px){.workspace{padding:12px}#app input,#app select,#app textarea{font-size:16px}.workspace>aside.is-open{max-height:calc(100dvh - 72px);overflow:auto}}
 .login input{min-height:46px;font-size:16px}.login button{min-height:46px}
+
+/* Keep account choices in the page flow on narrow screens and at zoom. */
+#app .account-filter{width:min(100%,26rem);display:grid;gap:7px;margin-block:14px;font-weight:600}
+#app .account-filter button{width:100%;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;background:white;color:#173e34;border:1px solid #aec3ba;min-height:44px;padding:9px 13px;text-align:start;overflow-wrap:anywhere}
+#finFarmer::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px}
+#finFarmer[aria-expanded=true]::after{transform:rotate(225deg);margin-top:6px}
+#farmerChoices{background:white;border:1px solid #c4d6cd;border-radius:12px;padding:10px;min-width:0}
+.farmer-results{margin-top:8px;max-height:min(32dvh,17rem);overflow:auto;overscroll-behavior:contain}
+#app .farmer-results button{border:0;border-radius:6px}
+#app .farmer-results button:is(:hover,:focus-visible,[aria-pressed=true]){background:#e1f1e9;color:#124839}
+#app .farmer-results button:focus-visible{outline-offset:-3px}
+#app .farmer-results small{font-weight:400;font-size:.88rem}
+#app input[type=search]{width:100%;min-width:0;min-height:44px;padding:9px 12px;background:white;color:#14362d;border:1px solid #9eb7ad;border-radius:9px;font-size:1rem}
+#app input[type=search]::placeholder{color:#526860;opacity:1}
+#app .op-filters:has(>label:only-child){max-width:28rem}
+#app .op-filters label{display:grid;gap:6px;min-width:0}
+#app .catalog-tools input[type=search]{flex:2 1 16rem}
+@media(min-width:760px){#app .op-filters:not(:has(>label:only-child)){grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))!important}#app .op-filters label:has(input[type=search]){grid-column:span 2}}

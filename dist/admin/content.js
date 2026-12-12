@@ -1,3 +1,4 @@
+import {matchesSearch} from './search.js?v=cf20';
 import {departments,units as salesUnits,prepare,maxQty} from '../catalog.js?v=cf19';
 const categories=Object.values(departments).flat();
 const availability=[['inquire','للاستفسار'],['available','متوفر'],['seasonal','موسمي'],['unavailable','غير متوفر']];
@@ -151,7 +152,7 @@ export async function render(ctx) {
     const run=()=>{
      let n=0;
      for(const [row,entry] of entries){
-      entry.hidden=!!((status.value&&row.availability!==status.value)||![row.name,row.name_en,row.category,row.description].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
+      entry.hidden=!!((status.value&&row.availability!==status.value)||!matchesSearch([row.name,row.name_en,row.category,row.description],search.value));
       if(!entry.hidden)n++;
      }
      count.textContent='عدد المنتجات: '+n;

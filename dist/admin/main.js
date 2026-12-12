@@ -34,7 +34,7 @@ async function go(view){
  const root=document.createElement('div');app.querySelector('#panel').replaceChildren(root);window.scrollTo(0,0);
  for(const b of app.querySelectorAll('aside [data-view]')){b.classList.toggle('active',b.dataset.view===view);if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  root.textContent='جارٍ التحميل…';
- try{const module=await import(view==='content'?'./content.js?v=cf19':view==='finance'?'./finance.js':'./operations.js?v=cf19');await module.render({...context,root},view)}
+ try{const module=await import(view==='content'?'./content.js?v=cf20':view==='finance'?'./finance.js?v=cf20':'./operations.js?v=cf20');await module.render({...context,root},view)}
  catch(e){root.textContent='تعذر عرض البيانات. '+e.message}
 }
 login();
