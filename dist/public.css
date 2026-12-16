@@ -378,3 +378,5 @@ main .panel,main .service{border-radius:16px;background:#f7faf6;border:1px solid
 .pictureViewer img{display:block;max-width:88vw;max-height:78dvh;width:auto;height:auto;object-fit:contain}
 .pictureViewer button{font:inherit;padding:8px 18px;background:#174b39;color:white;border:0;border-radius:10px;cursor:pointer;margin-bottom:8px}
 @media(max-width:680px){#results .productTop :is(.viewPhoto,.noPhoto){width:43%;flex:none;margin:0}#results .productTop .viewPhoto img,#results .productTop .noPhoto{aspect-ratio:1}}
+
+.pictureViewer img{width:min(86vw,820px);height:min(74dvh,760px);object-fit:contain}
