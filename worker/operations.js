@@ -71,6 +71,7 @@ export async function operations(req,env,user,table,url,b){
      }
    }else if(['create_order','revise_order'].includes(name)){
      const planting=date(b.p_planting,true),ready=date(b.p_ready,true),delivery=date(b.p_delivery),assigned=b.p_assigned==null?null:str(b.p_assigned,256,1),notes=str(b.p_notes??'',5000);
+     if((planting&&ready&&planting>ready)||(planting&&planting>delivery)||(ready&&ready>delivery))fail('رتّب المواعيد بحيث تسبق الزراعة الجاهزية والتسليم أو تتزامن معها.');
      if(assigned)guard("EXISTS(SELECT 1 FROM profiles WHERE id=? AND active=1 AND role IN ('admin','manager','staff'))",assigned);
      if(name==='create_order'){
        if(!Array.isArray(b.p_items)||!b.p_items.length||b.p_items.length>200)fail('اختر من بند واحد حتى 200 بند');
@@ -95,10 +96,16 @@ export async function operations(req,env,user,table,url,b){
      const time=b.p_time??'';
      if(time!==''&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))fail('ساعة العمل غير صالحة');
      const material=str(b.p_material??'',120,kind==='تسميد'&&b.p_time!==undefined?1:0);
+     const local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Hebron',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+     const t=Object.fromEntries(local.map(x=>[x.type,x.value]));
+     if(date(b.p_date)+' '+(time||'00:00')>t.year+'-'+t.month+'-'+t.day+' '+t.hour+':'+t.minute)fail('وقت العناية لا يمكن أن يكون في المستقبل.');
+     if(await db.prepare('SELECT 1 FROM orders WHERE id=? AND planting_date>? AND (?=1 OR assigned_to=?)').bind(order,b.p_date,+manager,user.id).first())fail('تاريخ العناية يسبق تاريخ الزراعة.');
+     guard('EXISTS(SELECT 1 FROM orders WHERE id=? AND (planting_date IS NULL OR planting_date<=?))',order,b.p_date);
      const details={key:id(b.p_id),item:b.p_item,kind,date:date(b.p_date),time,material,note:str(b.p_note??'',1000)};
      add("INSERT INTO audit_logs(order_id,actor_id,action,details) SELECT ?,?,'crop.care',? WHERE NOT EXISTS(SELECT 1 FROM audit_logs WHERE order_id=? AND action='crop.care' AND json_extract(details,'$.key')=?)",order,user.id,JSON.stringify(details),order,details.key);
    }else if(name==='set_production'){
      const values=[int(b.p_planted),int(b.p_lost),int(b.p_ready)];
+     if(values[1]+values[2]>values[0])fail('مجموع التالف والجاهز أكبر من عدد الشتلات المزروعة.');
      add("INSERT INTO audit_logs(order_id,actor_id,action,details) SELECT order_id,?,'production.update',json_object('item',id,'before',json_array(planted,lost,ready),'after',json_array(?,?,?)) FROM order_items WHERE id=?",user.id,...values,b.p_item);
      add('UPDATE order_items SET planted=?,lost=?,ready=? WHERE id=? AND order_id=?',...values,b.p_item,order);
      add('UPDATE orders SET updated_at='+now+' WHERE id=?',order);
@@ -128,8 +135,10 @@ export async function operations(req,env,user,table,url,b){
  }
  add('DELETE FROM ops_assertion');
  try{await db.batch(batch);}catch(e){
+   if(name==='farmers'&&/unique.*farmers.phone/i.test(e.message+' '+(e?.cause?.message??'')))fail('رقم الهاتف مسجل لمزارع آخر. ابحث عنه قبل الإضافة.',409);
    if(/constraint|unique|foreign key/i.test(e.message+' '+(e?.cause?.message??'')))fail('تعذّر حفظ التعديل. تحقق من حالة الطلب والصلاحيات والكميات والتكرار.',409);
    throw e;
  }
  return result;
 }
+

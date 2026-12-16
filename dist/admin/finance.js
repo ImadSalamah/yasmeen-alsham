@@ -175,11 +175,12 @@ export async function render(ctx) {
  }
  function detail(p){
   if(!p)return
-  const next=({received:['deposited','cleared','bounced','cancelled'],deposited:['cleared','bounced','cancelled'],bounced:['deposited']})[p.check_status]??[]
+  const next=(({received:['deposited','cleared','bounced','cancelled'],deposited:['cleared','bounced','cancelled'],bounced:['deposited']})[p.check_status]??[]).filter(k=>k!=='cleared'||p.check_due<=today())
   const host=root.querySelector('#finForm')
   host.innerHTML=`<h2>تفاصيل الدفعة</h2><dl><dt>رقم الدفعة</dt><dd>${esc(p.id)}</dd><dt>المبلغ</dt><dd>${money(p.amount_minor)}</dd><dt>سُجّلت بواسطة</dt><dd>${esc(p.recorded_by)}</dd><dt>ملاحظات</dt><dd>${esc(p.notes)||'—'}</dd>
   ${p.method==='check'?`<dt>رقم الشيك</dt><dd>${esc(p.check_number)}</dd><dt>البنك</dt><dd>${esc(p.bank)||'—'}</dd><dt>الإصدار / الاستحقاق</dt><dd>${dateCell(p.check_issued)} / ${dateCell(p.check_due)}</dd>`:''}
   ${p.voided_at?`<dt>سبب الإبطال</dt><dd>${esc(p.void_reason)}</dd>`:''}</dl>
+  ${!p.voided_at&&p.check_due>today()&&['received','deposited'].includes(p.check_status)?'<p>يتاح تأكيد التحصيل يدويًا من تاريخ الاستحقاق '+dateCell(p.check_due)+'</p>':''}
   ${!p.voided_at&&next.length?`<form id="checkChange"><label>تحديث حالة الشيك <select name="next">${options(Object.fromEntries(next.map(k=>[k,statuses[k]])))}</select></label><label>تفاصيل الإجراء <input name="reason" maxlength="2000" required></label><button type="submit">حفظ الحالة</button></form>`:''}
   ${!p.voided_at&&role==='admin'?'<form id="voidPayment"><label>سبب إبطال الدفعة <input name="reason" maxlength="2000" required></label><button type="submit">إبطال الدفعة</button></form>':''}`
   if(host.querySelector('#checkChange'))submit(host.querySelector('#checkChange'),f=>['finance_update_check',{p_id:p.id,p_expected:p.check_status,p_next:f.get('next'),p_reason:f.get('reason')}])
@@ -190,3 +191,4 @@ export async function render(ctx) {
  }
  await reload();paint()
 }
+

@@ -64,7 +64,30 @@ function updateBasket(){
  if(blocked){body.querySelector('#cartSummary').textContent='احذف الأصناف غير المتوفرة قبل إرسال الطلب.';return}
  refreshRequest();
 }
-const delivery={customer:'',mode:'استلام من المشتل',area:'',note:''};
+// PCBS locality projections 2017-2026, tables 695–711. Names normalized for selection.
+const districts={"جنين":["الجديدة","الجلمة","الخلجان","الرامة","الزاوية","الزبابدة","الشهداء (مثلث الشهداء)","الضمايرة","الطرم","الطيبة","العرقة","العصاعصة","العطارة","الفندقومية","المطلة","المغير","المنصورة","الهاشمية","اليامون","أم التوت","أم الريحان","أم دار","إمريحة","برطعة الشرقية","برقين","بيت قاد (الجنوبي)","بير الباشا","تعنك","تلفيت","تنين","جبع","جلبون","جلقموس","جنين","خربة عبد الله اليونس","دير ابو ضعيف","دير غزالة","رابا","رمانة","زبدة","زبوبا","سيريس","سيلة الحارثية","سيلة الظهر","صانور","صير","طورة الشرقية","طورة الغربية","ظهر العبد","ظهر المالح","عابا (الغربية)","عانين","عجة","عرابة","عرانة","عربونة","عنزة","فحمة","فحمة الجديدة","فقوعة","قباطية","كفر دان","كفر راعي","كفر قود","كفيرت","مخيم جنين","مركة","مسلية","مشروع بيت قاد (الشمالي)","ميثلون","نزلة الشيخ زيد","وادي الضبع (عابا الشرقية)","وادي دعوق","يعبد"],"طوباس":["إبزيق","الحديدية","العقبة","الفارسية","المالح","بردلة","تياسير","خربة عاطوف","راس الفارعة","سلحب","طمون","طوباس","عقابا","عين البيضا","كردلة","مخيم الفارعة","وادي الفارعة"],"طولكرم":["إكتابا","الجاروشية","الحفاصي","الراس","المسقوفة","النزلة الشرقية","النزلة الغربية","النزلة الوسطى","باقة الشرقية","بلعا","بيت ليد","خربة جبارة","دير الغصون","رامين","زيتا","سفارين","شوفة","صيدا","طولكرم","عتيل","عزبة الخلال","عزبة شوفة","عكابة","علار","عنبتا","فرعون","قفين","كفا","كفر اللبد","كفر جمال","كفر زيباد","كفر صور","كفر عبوش","كور","مخيم طولكرم","مخيم نور شمس","نزلة عيسى"],"نابلس":["إجنسنيا","الباذان","الساوية","الطويل وتل الخشبة","العقربانية","أللبن الشرقية","الناقورة","النصارية","أودلا","أوصرين","برقة","بزارية","بورين","بيت إمرين","بيت إيبا","بيت حسن","بيت دجن","بيت فوريك","بيت وزن","بيتا","تل","تلفيت","جالود","جماعين","جوريش","حوارة","دوما","دير الحطب","دير شرف","روجيب","زواتا","زيتا جماعين","سالم","سبسطية","صرة","طلوزة","عراق بورين","عزموط","عصيرة الشمالية","عصيرة القبلية","عقربا","عمورية","عورتا","عوريف","عين شبلي","عينبوس","فروش بيت دجن","قبلان","قريوت","قصرة","قوصين","كفر قليل","مادما","مجدل بني فاضل","مخيم بلاطة","مخيم عسكر (الجديد)","مخيم عسكر (القديم)","مخيم عين بيت الماء","نابلس","نصف جبيل","ياصيد","يتما"],"سلفيت":["إسكاكا","الزاوية","بديا","بروقين","حارس","خربة قيس","دير إستيا","دير بلوط","رافات","سرطة","سلفيت","فرخة","قراوة بني حسان","قيرة","كفر الديك","كفل حارس","مردا","مسحة","ياسوف"],"قلقيلية":["الضبعة","الفندق","المدور","النبي إلياس","إماتين","باقة الحطب","بيت أمين","جنصافوط","جيت","جيوس","حبلة","حجة","خربة صير","راس الطيرة","راس عطية","سنيريا","عرب أبو فردة","عرب الرماضين الجنوبي","عزبة الأشقر","عزبة الطبيب","عزبة جلعود","عزبة سلمان","عزون","عزون عتمة","عسلة","فرعتا","فلامية","قلقيلية","كفر ثلث","كفر قدوم","كفر لاقف","وادي الرشا"],"رام الله والبيرة":["ابو شخيدم","ابو قش","البيرة","الجانية","الدوحة","الطيبة","الطيرة","اللبن الغربي","المدية","المزرعة الشرقية","المزرعة القبلية","المغير","النبي صالح","أم صفا","بدرس","بدو المعرجات","برقة","برهام","بلعين","بيت ريما","بيت سيرا","بيت عور التحتا","بيت عور الفوقا","بيت لقيا","بيتللو","بيتونيا","بيتين","بيرزيت","ترمسعيا","جفنا","جلجيليا","جمالا","جيبيا","خربة أبو فلاح","خربثا المصباح","خربثا بني حارث","دورا القرع","دير إبزيع","دير أبو مشعل","دير السودان","دير جرير","دير دبوان","دير عمار","دير غسانة","دير قديس","دير نظام","راس كركر","رام الله","رمون","رنتيس","روابي","سلواد","سنجل","شبتين","شقبا","صردا","صفا","عابود","عارورة","عبوين","عجول","عطارة","عين سينيا","عين عريك","عين قينيا","عين يبرود","قبيا","قراوة بني زيد","كفر عين","كفر مالك","كفر نعمة","كوبر","مخيم الأمعري","مخيم الجلزون","مخيم دير عمار","مخيم سلواد","مخيم قدورة","مزارع النوباني","نعلين","يبرود"],"أريحا":["أريحا","الجفتلك","الزبيدات","العوجا","النبي موسى","النويعمة","عين الديوك الفوقا","فصايل","مخيم عقبة جبر","مخيم عين السلطان","مرج الغزال","مرج نعجة"],"بيت لحم":["إرطاس","الجبعة","الحلقوم","الخاص","الخضر","الدوحة","الشواورة","العبيدية","الفريديس","المعصرة","المنشية","المنيا","الولجة","أم سلمونة","بئر عونة","بتير","بيت تعمر","بيت جالا","بيت ساحور","بيت فجار","بيت لحم","تقوع","جب الذيب","جناتا (بد فلوح)","جورة الشمعة","حوسان","خربة الدير","خربة تقوع","خلة الحداد","خلة اللوزة","خلة النعمان","خلة حمامة","خلة سكاريا","دار صلاح","زعترة","عرب الرشايدة","كيسان","مخيم الدهيشة","مخيم العزة","مخيم عايدة","مراح رباح","مراح معلا","نحالين","هندازة وبريضعة","وادي النيص","وادي امحيميد","وادي رحال","وادي فوكين"],"الخليل":["إدقيقة (خربة طويل الشيح)","إذنا","إسكيك","البرج والبيرة","البويب","البويرة (البقعة)","البويرة (عقبة انجيلة)","التواني","الخليل","الرفاعية والديرات","الرماضين","الريحية","السموع","الشيوخ","الصرة","الظاهرية","العين","الكرمل","الكعابنه - أم الدرج (الزويدين)","ألكوم","المجد","المورق","النجادة","أم الخير","أم الشقحان","أم العمد (سهل واد الماء)","أم لصفا وابو شبان","إمريش","إمنيزل","بني نعيم","بيت الروش التحتا","بيت الروش الفوقا","بيت أمر","بيت أولا","بيت عمرة","بيت عوا","بيت عينون","بيت كاحل","بيت مرسم","بيت مقدوم","بيرين","ترقوميا","تفوح","جالا","حتا","حدب ألفوار","حلحول","خاراس","خربة الدير","خربة الفخيت","خربة بير العد","خربة زنوتة","خربة شويكة","خرسا","خشم الدرج (الهذالين)","خشم الكرم","خلة الدار","خلة المية","دورا","دير العسل التحتا","دير العسل الفوقا","دير رازح","دير سامت","رابود","زيف","سعير","سكة","سوبا","سوسيا","سومرة","شعب البطم","شيوخ العروب","صوريف","طاروسة","طرامة","طواس","عرب الفريجات","عناب الكبير","قلاع زيتا","قلقس","قنان النمر","قنان جابر","كرزة","كرمة","كوازيبا","مجد الباع","مخيم العروب","مخيم الفوار","مراح البقار","مسافر بني نعيم (خلة المسافر)","نوبا","وادي الريم","وادي الشاجنة","وادي عبيد","يطا"],"شمال غزة":["أم النصر (القرية البدوية)","بيت حانون","بيت لاهيا","جباليا","مخيم جباليا"],"القدس":["ابو ديس","الجديرة","الجيب","الرام وضاحية البريد","الزعيم","السواحرة الشرقية","الشيخ سعد","العيزرية","القبيبة","الكعابنة (تجمع بدوي)","النبي صموئيل","بدو","بيت إجزا","بيت إكسا","بيت حنينا البلد","بيت دقو","بيت سوريك","بيت عنان","بير نبالا","جبع","حزما","خرائب أم اللحم","رافات","عرب الجهالين (سلامات)","عناتا","قطنة","قلنديا","مخماس","مخيم قلنديا"],"غزة":["المغراقه","جحر الديك","غزة","مخيم الشاطىء","مدينة الزهراء"],"دير البلح":["البريج","الزوايدة","المصدر","المغازي","النصيرات","دير البلح","مخيم البريج","مخيم المغازي","مخيم النصيرات","مخيم دير البلح","وادي السلقا"],"خان يونس":["الفخاري","القرارة","بني سهيلا","خان يونس","خزاعة","عبسان الجديدة","عبسان الكبيرة","مخيم خان يونس"],"رفح":["الشوكة","النصر","رفح","مخيم رفح"]};
+const centres={'رام الله والبيرة':['رام الله','البيرة'],'شمال غزة':['جباليا','بيت لاهيا','بيت حانون']};
+const delivery={customer:'',mode:'استلام من المشتل',region:'',zone:'',place:'',custom:'',area:'',note:''};
+const choices=(items,prompt)=>'<option value="">'+prompt+'</option>'+items.map(v=>'<option>'+esc(v)+'</option>').join('');
+function destinations(region,zone){
+ const cities=centres[region]||[region];
+ return zone==='city'?cities:[...(districts[region]||[]).filter(p=>!cities.includes(p)),'غير مدرجة'];
+}
+function receipt(rows,d){
+ const drop=d.mode==='طلب توصيل';
+ const where=d.place==='غير مدرجة'?d.custom:d.place;
+ const items=rows.map(({p,n},i)=>{
+  const qty=n+' '+measure(p);
+  const cost=p.price_minor==null?'السعر عند التأكيد':(p.price_minor/100).toFixed(2)+' ₪ لكل '+(basis(p)===100?'100 مل':unit(p))+' • الإجمالي '+(lineMinor(p,n)/100).toFixed(2)+' ₪';
+  return (i+1)+'. *'+p.name+'*\n'+qty+' | '+cost;
+ });
+ return digits(['*'+(content.name||defaults.name)+'*','*طلب شراء مبدئي*   •   '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Hebron'}).format(new Date()),
+ 'الاسم: '+d.customer.trim(),'طريقة الاستلام: '+d.mode,
+ drop?'المحافظة: '+d.region+' • '+(d.zone==='city'?'المدينة: ':'البلدة أو القرية: ')+where.trim():'',
+ drop?'العنوان: '+d.area.trim():'','────────────','*الأصناف ('+rows.length+')*',items.join('\n\n'),'────────────',
+ '*'+orderSummary(rows).estimate+'*',drop?'أجرة التوصيل غير مشمولة وتُحدد بعد تأكيد المنطقة.':'',d.note.trim()?'ملاحظات: '+d.note.trim():'',
+ 'يرجى تأكيد التوفر والسعر النهائي وموعد '+(drop?'التوصيل':'الاستلام')+'.'].filter(Boolean).join('\n'));
+}
 function refreshRequest(){
  const summary=drawer.querySelector('#cartSummary');
  const rows=[...basket].map(([id,n])=>({p:products.find(p=>String(p.id)===id),n}));
@@ -74,21 +97,55 @@ function refreshRequest(){
  const {estimate}=orderSummary(rows);
  let form=summary.querySelector('form');
  if(!form){
-  summary.innerHTML='<strong></strong><form class="handoff"><label>الاسم<input required maxlength="60" name="customer" autocomplete="name"></label><label>طريقة الاستلام<select name="mode"><option>استلام من المشتل</option><option>طلب توصيل</option></select></label><label hidden>المدينة أو القرية<input name="area" maxlength="90"></label><label>ملاحظات (اختياري)<input name="note" maxlength="200"></label><p>نؤكد السعر والتوفر وأجرة التوصيل معك قبل اعتماد الطلب.</p><button class="btn" type="submit">متابعة الطلب عبر واتساب</button><textarea readonly aria-label="نص الطلب" hidden></textarea><small role="status"></small></form>';
+  summary.innerHTML=`<strong></strong><form class="handoff">
+  <label>الاسم<input required maxlength="60" name="customer" autocomplete="name"></label>
+  <label>طريقة الاستلام<select name="mode"><option>استلام من المشتل</option><option>طلب توصيل</option></select></label>
+  <label hidden>المحافظة<select name="region">${choices(Object.keys(districts),'اختر المحافظة')}</select></label>
+  <label hidden>مكان التوصيل<select name="zone"><option value="">اختر المنطقة</option><option value="city">داخل المدينة</option><option value="village">بلدة أو قرية أو مخيم</option></select></label>
+  <label hidden><span id="placeLabel"></span><select name="place"></select></label>
+  <label hidden>اسم المنطقة<input name="custom" maxlength="65"></label>
+  <label hidden>تفاصيل العنوان<input name="area" maxlength="150" autocomplete="street-address" placeholder="الحي، الشارع، أقرب معلم ورقم المنزل"></label>
+  <label>ملاحظات (اختياري)<input name="note" maxlength="200"></label>
+  <p>الطلب مبدئي. نؤكد التوفر والسعر وإمكانية التوصيل وأجرته عبر واتساب.</p>
+  <button class="btn" type="submit">متابعة الطلب عبر واتساب</button><textarea readonly aria-label="نص الطلب" hidden></textarea><small role="status"></small></form>`;
   form=summary.querySelector('form');
   const fields=form.elements;
   for(const k of Object.keys(delivery))fields.namedItem(k).value=delivery[k];
+  let previous='';
+  const show=(field,on)=>{
+   field.parentElement.hidden=!on;field.disabled=!on;field.required=!!on;
+  };
   const sync=()=>{
-   for(const k of Object.keys(delivery))delivery[k]=fields.namedItem(k).value;
-   fields.area.required=fields.mode.selectedIndex===1;fields.area.parentElement.hidden=!fields.area.required;
+   const drop=fields.mode.selectedIndex===1;
+   if(delivery.region!==fields.region.value){fields.zone.value='';fields.custom.value='';fields.area.value=''}
+   if(delivery.zone!==fields.zone.value){fields.custom.value='';fields.area.value=''}
+   const region=fields.region.value,zone=fields.zone.value;
+   show(fields.region,drop);show(fields.zone,drop&&region);
+   if(previous!==region+'|'+zone){
+    const places=region&&zone?destinations(region,zone):[];
+    const title=zone==='city'?'المدينة':'البلدة أو القرية أو المخيم';
+    form.querySelector('#placeLabel').textContent=title;
+    fields.place.innerHTML=choices(places,'اختر '+title);
+    fields.place.value=places.length===1&&zone==='city'?places[0]:places.includes(delivery.place)?delivery.place:'';
+    previous=region+'|'+zone;
+   }
+   if(delivery.place!==fields.place.value){fields.area.value='';fields.custom.value=''}
+   show(fields.place,drop&&region&&zone);
+   show(fields.custom,drop&&fields.place.value==='غير مدرجة');
+   show(fields.area,drop&&fields.place.value);
+   for(const k of Object.keys(delivery)){
+    const field=fields.namedItem(k);delivery[k]=field.value;
+    field.setCustomValidity(field.required&&!field.value.trim()?'يرجى تعبئة هذا الحقل.':'');
+   }
    form.querySelector('textarea').hidden=true;form.querySelector('small').textContent='';
   };
-  form.oninput=sync;sync();
+  form.oninput=sync;form.onchange=sync;sync();
   form.onsubmit=event=>{
    event.preventDefault();sync();
    const latest=[...basket].map(([id,n])=>({p:productById(id),n}));
    if(!latest.length||latest.some(({p,n})=>!p||!validQty(p,n)||p.availability==='unavailable'))return;
-   const msg=digits([delivery.customer.trim(),orderSummary(latest).message,delivery.mode,fields.area.required?delivery.area.trim():'',delivery.note.trim()].filter(Boolean).join('\n'));
+   if(!form.reportValidity())return;
+   const msg=receipt(latest,delivery);
    const url=wa(msg),box=form.querySelector('textarea'),status=form.querySelector('small');
    box.value=msg;box.hidden=false;
    if(url.startsWith('https://wa.me/')&&url.length<7500){window.open(url,'_blank','noopener,noreferrer');status.textContent='اضغط إرسال داخل واتساب لإتمام الطلب.'}
@@ -105,11 +162,25 @@ function readQty(input){
  const value=text.replace(/[٫,]/,'.');
  return /^[0-9]{1,5}(?:[.][0-9]{1,3})?$/.test(value)?Number(value):NaN;
 }
+function productArtwork(p){
+ const shapes={
+  'سماد عناصر صغرى':'<path fill="#f6c467" d="M71 27h58l-4 13 7 60H68l7-60Z"/><path d="M75 40h50M74 91h52"/><circle cx="100" cy="64" r="17" fill="#fff7d9"/><path d="M90 64h20m-10-10v20"/>',
+  'سماد عضوي سائل':'<rect x="87" y="18" width="26" height="12" rx="3" fill="#e9b558"/><path d="M87 30v9l-14 12v49h54V51l-14-12v-9Z" fill="#fefbf0"/><path d="M73 55h54v34H73Z" fill="#a7ca89"/><path d="M100 62q-16 19 0 20 16-1 0-20Z" fill="#fff"/>',
+  'بيتموس للتشتيل':'<path d="M54 95h92l-9-32H63Z" fill="#bb7250"/><path d="M63 63h74Q100 32 63 63Z" fill="#875438"/><path d="M100 56V35q-23 0-23-15 21 0 23 15 4-16 24-16-1 16-24 16" fill="#aad16b"/>',
+  'بيرلايت زراعي':'<g fill="#fffdf7">'+Array.from({length:15},(_,i)=>'<circle cx="'+(65+i%5*17+Math.sin(i)*5)+'" cy="'+(86-Math.floor(i/5)*15+Math.abs(i%5-2)*4)+'" r="10"/>').join('')+'</g>',
+  'مرشّة يدوية للحديقة':'<path fill="#eab452" d="M92 40h19v23l14 12v25H74V75l18-12Z"/><path fill="#87c7bf" d="M70 26h52v14H70Z"/><path d="M85 40 75 55M62 31l-13-4m13 10-13 4"/>',
+  'مرشّة ظهر':'<rect x="76" y="19" width="30" height="10" rx="2" fill="#f4ae57"/><rect x="64" y="29" width="58" height="68" rx="12" fill="#98c6ce"/><path d="M122 86q20 12 20-8V30l16-5M77 50h18M77 61h12M77 72h18"/>',
+  'فلتر ري شبكي':'<path d="M78 43h44l-4 50H82Z" fill="#8ebfc0"/><path d="M55 27h90v16H55Z" fill="#eabc72"/><path d="M89 54h22M89 64h22M89 74h22M82 98h36"/>',
+  'بذور خيار':'<path fill="#fff6d9" d="M68 21h64v80H68Z"/><path d="M68 33h64M68 89h64"/><path fill="#8abb66" d="M82 73q28-10 29-28 17-7 10 13-7 21-32 23-12 0-7-8Z"/>'
+ };
+ const art=Object.hasOwn(shapes,p.name)&&p.description?.includes('توضيحي')?shapes[p.name]:'';
+ return '<span class="noPhoto" aria-hidden="true">'+(art?'<svg viewBox="0 0 200 120" fill="none" stroke="#214e40" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="100" cy="101" rx="55" ry="5" stroke="none" fill="#d3e1cd"/>'+art+'</svg>':icon('leaf'))+'</span>';
+}
 function quickBuy(p){
  return `<div class="quickBuy" data-price="${p.price_minor??''}">
  <div class="quantityRow"><span>الكمية (${measure(p)})</span><div class="stepper" dir="ltr">
  <button type="button" data-step="-1" aria-label="تقليل كمية ${esc(p.name)}" disabled>−</button>
- <input type="text" inputmode="${weighed(unit(p))?'decimal':'numeric'}" required value="${basis(p)}"  aria-label="كمية ${esc(p.name)}">
+ <input type="text" inputmode="${weighed(unit(p))?'decimal':'numeric'}" required value="${Math.min(basis(p),maxQty(p))}"  aria-label="كمية ${esc(p.name)}">
  <button type="button" data-step="1" aria-label="زيادة كمية ${esc(p.name)}">+</button>
  </div></div>
  <span class="limit">الحد لكل طلب: ${maxQty(p)} ${measure(p)}</span><output></output><button class="btn addCart" data-add="${esc(p.id)}">أضف إلى السلة</button>
@@ -128,7 +199,8 @@ function syncQuantity(box){
  const out=box.querySelector('output');
  out.dir='rtl';
  out.textContent=!remaining?'بلغت الحد الأقصى للطلب':!valid?(weighed(unit(p))?'أدخل كمية أكبر من 0 وحتى ':'أدخل عددًا صحيحًا من 1 إلى ')+remaining+' '+measure(p):equation(p,n);
- box.querySelector('.inCart').textContent=already?'في السلة: '+already:'';
+ button.textContent=already?'أضف كمية أخرى':'أضف إلى السلة';
+ box.querySelector('.inCart').textContent=already?'✓ في السلة الآن: '+already+' '+measure(p):'';
 }
 main.addEventListener('input',e=>{
  const box=e.target.closest('.quickBuy');if(box)syncQuantity(box);
@@ -173,7 +245,7 @@ function changeLine(e){
 drawer.onclick=changeLine;
 main.addEventListener('click',e=>{
  if(e.target.closest('.orderLine'))changeLine(e);
- const group=e.target.closest('[data-group]');
+ const group=e.target.closest('button[data-group]');
  if(group){
   main.dataset.group=main.dataset.group===group.dataset.group?'':group.dataset.group;
   document.getElementById('category').value='';
@@ -228,7 +300,7 @@ function productCards(rows,limit=Infinity){
  const statuses={available:'متوفر',seasonal:'موسمي',unavailable:'غير متوفر',inquire:'استفسر عن التوفر'};
  return '<div class="product-grid">'+rows.map((p,i)=>`<article class="product"${i>=limit?' hidden':''}>
  <div class="productTop">
- ${safe(p.image_url)?'<button type="button" class="viewPhoto" aria-label="تكبير صورة '+esc(p.name)+'"><img loading="lazy" decoding="async" src="'+esc(safe(p.image_url))+'" alt="'+esc(p.name)+'"></button>':'<span class="noPhoto" aria-hidden="true">'+icon('leaf')+'</span>'}
+ ${safe(p.image_url)?'<button type="button" class="viewPhoto" aria-label="تكبير صورة '+esc(p.name)+'"><img loading="lazy" decoding="async" src="'+esc(safe(p.image_url))+'" alt="'+esc(p.name)+'"></button>':productArtwork(p)}
  <div><div class="sub">${esc(p.category)} · ${esc(statuses[p.availability]||statuses.inquire)}</div>
  <h3>${esc(p.name)}</h3>
  ${p.price_minor!=null?'<strong>'+esc((Number(p.price_minor)/100).toFixed(2))+' ₪ / '+unit(p)+'</strong>'+(p.description?.includes('توضيحيان')?' <small>سعر توضيحي</small>':''):'<strong>السعر عند الطلب</strong>'}</div>
@@ -272,7 +344,7 @@ function home(params){
 }
 
 function categoryStrip(){
- return '<div class="circles">'+groups.map(([label],i)=>`<button data-group="${i}" aria-pressed="false"><i style="background-position:${i%4*100/3}% ${i<4?0:100}%"></i>${label}</button>`).join('')+'</div>';
+ return '<div class="circles">'+groups.map(([label,cats],i)=>!products.some(p=>cats.includes(p.category)||p.category===label)?'':`<button data-group="${i}" aria-pressed="false"><i style="background-position:${i%4*100/3}% ${i<4?0:100}%"></i>${label}</button>`).join('')+'</div>';
 }
 function orderPanel(){
  const panel=document.getElementById('orderLines');
@@ -292,11 +364,12 @@ function orderPanel(){
  '<strong class="sum">'+(ready?esc(orderSummary(rows).estimate):'راجع الأصناف والكميات')+'</strong><button class="btn checkout">'+icon('chat')+' متابعة الطلب عبر واتساب</button>';
  panel.querySelector('.checkout').onclick=()=>trigger.click();
 }
-const allCats=()=>[...new Set([...Object.values(departments).flat(),...products.map(p=>p.category).filter(Boolean)])];
+const allCats=()=>[...new Set(products.map(p=>p.category).filter(Boolean))];
+const populated=entries=>entries.map(([title,list])=>[title,list.filter(c=>allCats().includes(c))]).filter(([,list])=>list.length);
 function departmentList(){
- return '<div class="departments">'+Object.entries(departments).map(([name,items])=>'<details><summary>'+esc(name)+'</summary>'+items.map(c=>'<a href="#products?category='+encodeURIComponent(c)+'">'+esc(c)+'</a>').join('')+'</details>').join('')+'</div>';
+ return '<div class="departments">'+populated(Object.entries(departments)).map(([name,items])=>'<details><summary>'+esc(name)+'</summary>'+items.map(c=>'<a href="#products?category='+encodeURIComponent(c)+'">'+esc(c)+'</a>').join('')+'</details>').join('')+'</div>';
 }
-function productPage(params,quick=false){let cat=params.get('category')||'';return (quick?'<div class="shopSearch"><h2>طلب سريع</h2>':'')+'<div class="searchBar"><input id="q" aria-label="بحث في المنتجات" type="search" placeholder="ابحث عن صنف أو قسم"><button type="button" id="options" aria-expanded="false" aria-controls="filters">تصفية</button></div>'+(quick?'</div>'+categoryStrip():'')+'<div class="filters" id="filters" hidden><label>القسم<select id="category"><option value="">جميع الأقسام</option>'+Object.entries({...departments,'أخرى':allCats().filter(c=>!Object.values(departments).flat().includes(c))}).filter(([,items])=>items.length).map(([name,items])=>'<optgroup label="'+esc(name)+'">'+items.map(c=>'<option '+(c===cat?'selected':'')+' value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</optgroup>').join('')+'</select></label><label>التوفر<select id="stock"><option value="">كل الحالات</option><option value="available">متوفر</option><option value="seasonal">موسمي</option><option value="inquire">للاستفسار</option><option value="unavailable">غير متوفر</option></select></label><label>الترتيب<select id="sort"><option value="">ترتيب المشتل</option><option value="low">الأقل سعرًا</option><option value="high">الأعلى سعرًا</option><option value="name">الاسم</option></select></label></div><div class="search-summary"><span id="total" role="status"></span><button type="button" id="onlySaved" aria-pressed="false">المفضلة</button><button type="button" hidden id="reset-search">مسح البحث والفلاتر</button></div><div id="results"></div>'}
+function productPage(params,quick=false){let cat=params.get('category')||'';return (quick?'<div class="shopSearch"><h2>طلب سريع</h2>':'')+'<div class="searchBar"><input id="q" aria-label="بحث في المنتجات" type="search" placeholder="ابحث عن صنف أو قسم"><button type="button" id="options" aria-expanded="false" aria-controls="filters">تصفية</button></div>'+(quick?'</div>'+categoryStrip():'')+'<div class="filters" id="filters" hidden><label>القسم<select id="category"><option value="">جميع الأقسام</option>'+populated(Object.entries({...departments,'أخرى':allCats().filter(c=>!Object.values(departments).flat().includes(c))})).map(([name,items])=>'<optgroup label="'+esc(name)+'">'+items.map(c=>'<option '+(c===cat?'selected':'')+' value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</optgroup>').join('')+'</select></label><label>التوفر<select id="stock"><option value="">كل الحالات</option><option value="available">متوفر</option><option value="seasonal">موسمي</option><option value="inquire">للاستفسار</option><option value="unavailable">غير متوفر</option></select></label><label>الترتيب<select id="sort"><option value="">ترتيب المشتل</option><option value="low">الأقل سعرًا</option><option value="high">الأعلى سعرًا</option><option value="name">الاسم</option></select></label></div><div class="search-summary"><span id="total" role="status"></span><button type="button" id="onlySaved" aria-pressed="false">المفضلة</button><button type="button" hidden id="reset-search">مسح البحث والفلاتر</button></div><div id="results"></div>'}
 function normalized(value){
  return String(value||'').replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15)).toLowerCase().replace(/[ـً-ْٰ]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ى/g,'ي')
 }
@@ -307,7 +380,7 @@ function filter(){
  const terms=normalized(q).split(/\s+/);
  const savedOnly=document.getElementById('onlySaved')?.getAttribute('aria-pressed')==='true';
  const group=/^[0-7]$/.test(main.dataset.group)?groups[main.dataset.group]:null;
- main.querySelectorAll('[data-group]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.group===main.dataset.group)));
+ main.querySelectorAll('button[data-group]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.group===main.dataset.group)));
  const rows=products.filter(p=>{
   if(group&&!group[1].includes(p.category)&&group[0]!==p.category)return false;
   if(savedOnly&&!favorites.has(String(p.id)))return false;
@@ -388,3 +461,4 @@ document.addEventListener('click',event=>{
  viewer.onclick=e=>{if(e.target!==full)viewer.close()};
  viewer.onclose=()=>{viewer.remove();target.focus({preventScroll:true})};viewer.showModal();
 });
+
