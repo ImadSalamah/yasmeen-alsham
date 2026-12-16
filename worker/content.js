@@ -66,7 +66,7 @@ export async function content(req,env,user,table,url,body){
     return [row];
   }
   const id=eq(url,'id'),version=eq(url,'updated_at');
-  if(table==='site_content'?id!=='1':!uuid.test(id))fail(400,'رقم سجل غير صالح.');
+  if(table==='site_content'?id!=='1':!uuid.test(id)&&!(table==='products'&&/^sample-dec26-[0-7]$/.test(id)))fail(400,'رقم سجل غير صالح.');
   // Even edits within the same clock tick need distinct optimistic-lock values.
   const previous=Date.parse(version);
   if(!Number.isFinite(previous))fail(400,'نسخة السجل غير صالحة.');
@@ -108,14 +108,32 @@ export async function media(req,env,user,url){
     const bytes=await imageBytes(req);
     if(imageType(bytes)!==mime)fail(415,'نوع الملف لا يتطابق مع الصورة.');
     const name=crypto.randomUUID()+'.'+types[mime];
-    await env.BUCKET.put(name,bytes,{httpMetadata:{contentType:mime}});
+    if(env.BUCKET)await env.BUCKET.put(name,bytes,{httpMetadata:{contentType:mime}});
+    else {
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS nursery_images (name TEXT NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY(name,part))').run();
+      const parts=[];
+      for(let i=0;i<bytes.length;i+=512*1024){
+        parts.push(env.DB.prepare('INSERT INTO nursery_images(name,part,data) VALUES(?,?,?)').bind(name,parts.length,bytes.slice(i,i+512*1024).buffer));
+      }
+      await env.DB.batch(parts);
+    }
     return Response.json({url:new URL('/media/'+name,url).href},{status:201,headers:{'Cache-Control':'no-store'}});
   }
   if(!['HEAD','GET'].includes(req.method))fail(405,'عملية غير مدعومة.');
   const parts=/^\/media\/([0-9a-f-]{36})\.(jpg|png|webp)$/.exec(url.pathname);
   if(!parts||!uuid.test(parts[1]))return new Response(null,{status:404});
   const name=parts[1]+'.'+parts[2];
-  const object=await (req.method==='HEAD'?env.BUCKET.head(name):env.BUCKET.get(name));
+  let object=env.BUCKET?await (req.method==='HEAD'?env.BUCKET.head(name):env.BUCKET.get(name)):null;
+  if(!object && await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='nursery_images'").first()){
+    const meta=await env.DB.prepare('SELECT SUM(length(data)) AS size FROM nursery_images WHERE name=?').bind(name).first();
+    if(meta?.size){
+      object={size:meta.size};
+      if(req.method!=='HEAD'){
+        const chunks=await env.DB.prepare('SELECT data FROM nursery_images WHERE name=? ORDER BY part').bind(name).raw();
+        object.body=new Blob(chunks.map(([data])=>new Uint8Array(data)));
+      }
+    }
+  }
   if(!object)return new Response(null,{status:404});
   const headers={'Content-Type':parts[2]==='jpg'?'image/jpeg':'image/'+parts[2],'Content-Length':String(object.size),
     'Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"};
