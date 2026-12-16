@@ -228,7 +228,7 @@ function productCards(rows,limit=Infinity){
  const statuses={available:'متوفر',seasonal:'موسمي',unavailable:'غير متوفر',inquire:'استفسر عن التوفر'};
  return '<div class="product-grid">'+rows.map((p,i)=>`<article class="product"${i>=limit?' hidden':''}>
  <div class="productTop">
- ${safe(p.image_url)?'<img loading="lazy" decoding="async" src="'+esc(safe(p.image_url))+'" alt="'+esc(p.name)+'">':'<span class="noPhoto" aria-hidden="true">'+icon('leaf')+'</span>'}
+ ${safe(p.image_url)?'<button type="button" class="viewPhoto" aria-label="تكبير صورة '+esc(p.name)+'"><img loading="lazy" decoding="async" src="'+esc(safe(p.image_url))+'" alt="'+esc(p.name)+'"></button>':'<span class="noPhoto" aria-hidden="true">'+icon('leaf')+'</span>'}
  <div><div class="sub">${esc(p.category)} · ${esc(statuses[p.availability]||statuses.inquire)}</div>
  <h3>${esc(p.name)}</h3>
  ${p.price_minor!=null?'<strong>'+esc((Number(p.price_minor)/100).toFixed(2))+' ₪ / '+unit(p)+'</strong>'+(p.description?.includes('توضيحيان')?' <small>سعر توضيحي</small>':''):'<strong>السعر عند الطلب</strong>'}</div>
@@ -376,3 +376,15 @@ if(configured)try{const {loadPublic}=await import('./public-data.js?v=cf19');con
 
 }
 
+
+document.addEventListener('click',event=>{
+ const target=event.target.closest('.viewPhoto');
+ if(!target)return;
+ const image=target.querySelector('img'),viewer=document.createElement('dialog');
+ viewer.className='pictureViewer';viewer.setAttribute('aria-label',image.alt);
+ const close=document.createElement('button');close.textContent='إغلاق ×';
+ const full=new Image();full.alt=image.alt;full.src=image.src;
+ viewer.append(close,full);document.body.append(viewer);
+ viewer.onclick=e=>{if(e.target!==full)viewer.close()};
+ viewer.onclose=()=>{viewer.remove();target.focus({preventScroll:true})};viewer.showModal();
+});
