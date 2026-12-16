@@ -66,8 +66,17 @@ function addField(form,[key,label,type,max,required],row) {
  }
  form.append(group);
 }
+function imageType(bytes){
+  if(bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)return 'image/jpeg';
+  if([137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n))return 'image/png';
+  if(bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP')return 'image/webp';
+  return '';
+}
 async function prepareUpload(file){
- if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('اختر صورة JPEG أو PNG أو WebP.');
+ const detected=imageType(new Uint8Array(await file.slice(0,16).arrayBuffer()));
+ if(!detected)throw Error('اختر صورة JPEG أو PNG أو WebP. إذا كانت الصورة HEIC، صدّرها بصيغة JPEG.');
+ if(file.type!==detected)file=file.slice(0,file.size,detected);
+
  if(file.size>20*1024*1024)throw Error('اختر صورة حجمها 20 ميغابايت أو أقل.');
  if(file.size<=800*1024)return file;
  const src=URL.createObjectURL(file);
