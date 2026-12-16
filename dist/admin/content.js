@@ -15,7 +15,7 @@ const fields={
  home_slides:[['caption','وصف الصورة','text',240,true]],
  gallery:[['caption','وصف الصورة','text',240,true]]
 };
-const photoFields=[['image_url','رابط الصورة','url',2048],['upload','أو ارفع صورة للمشتل (حتى 6 ميغابايت)','file'],['published','نشر على الموقع العام','checkbox']];
+const photoFields=[['image_url','رابط الصورة','url',2048],['upload','أو ارفع صورة للمشتل (حتى 20 ميغابايت، تُضغط تلقائياً)','file'],['published','نشر على الموقع العام','checkbox']];
 function el(tag,text,attrs={}) {
  const node=document.createElement(tag);
  if(text!=null)node.textContent=text;
@@ -55,7 +55,7 @@ function addField(form,[key,label,type,max,required],row) {
  group.append(control);
  if(key==='image_url'){
    const preview=el('img',null,{alt:'معاينة الصورة',referrerpolicy:'no-referrer'});
-   preview.style.cssText='width:100%;max-width:320px;height:160px;object-fit:contain;border-radius:8px';
+   preview.style.cssText='width:100%;max-width:480px;height:250px;object-fit:contain;border-radius:8px';
    const status=el('small','',{role:'status'});
    const update=()=>{preview.hidden=true;status.textContent='';preview.removeAttribute('src');if(!control.value.trim())return;
      try{const url=new URL(control.value.trim());if(url.protocol!=='https:')throw Error();preview.src=url.href}
@@ -66,9 +66,32 @@ function addField(form,[key,label,type,max,required],row) {
  }
  form.append(group);
 }
+async function prepareUpload(file){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('اختر صورة JPEG أو PNG أو WebP.');
+ if(file.size>20*1024*1024)throw Error('اختر صورة حجمها 20 ميغابايت أو أقل.');
+ if(file.size<=800*1024)return file;
+ const src=URL.createObjectURL(file);
+ try{
+   const img=new Image();img.src=src;
+   try{await img.decode()}catch{throw Error('تعذّر فتح الصورة. جرّب صورة أخرى.')}
+   const canvas=document.createElement('canvas');
+   for(const side of [2048,1600,1200]){
+    const scale=Math.min(1,side/Math.max(img.naturalWidth,img.naturalHeight));
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    const g=canvas.getContext('2d');g.drawImage(img,0,0,canvas.width,canvas.height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.88));
+    if(blob&&blob.size<=1500000)return blob;
+    g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,canvas.width,canvas.height);
+    const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.88));
+    if(jpg&&jpg.size<=1500000)return jpg;
+   }
+   throw Error('تعذّر ضغط الصورة. جرّب صورة أصغر.');
+ }finally{URL.revokeObjectURL(src)}
+}
 function editor(ctx,section,row,change,show) {
  const form=el('form',null,{class:'cms-editor'});
- const defs=section==='site_content'?fields[section]:fields[section].concat(photoFields);
+ const creating=section==='products'&&!row.id;
+ const defs=section==='site_content'?fields[section]:fields[section].concat(photoFields.filter(([key])=>!creating||key!=='published'));
  const initial={...row};
  if(section==='products'){
   const product=prepare(row.id?row:{category:categories[0]});
@@ -85,15 +108,26 @@ function editor(ctx,section,row,change,show) {
   form.addEventListener('input',update);form.append(help);update();
  }
  const feedback=el('p','',{role:'status'});
- const submit=el('button','حفظ التغييرات',{type:'submit'});
- form.append(submit);
+ const submit=el('button',creating?'حفظ ونشر في المتجر':'حفظ التغييرات',{type:'submit'});
+ const draft=el('button','حفظ مسودة',{type:'submit'});
+ 
+ const upload=form.elements.namedItem('upload');
+ if(upload)upload.onchange=()=>{
+  const link=form.elements.namedItem('image_url');
+  link.disabled=!!upload.files.length;
+  if(upload.files.length){
+    const img=form.querySelector('img');const src=URL.createObjectURL(upload.files[0]);
+    img.addEventListener('load',()=>URL.revokeObjectURL(src),{once:true});img.src=src;
+  }else link.dispatchEvent(new Event('change'));
+ };
+ form.append(submit);if(creating)form.append(draft);
  if(section!=='site_content')form.append(button('العودة إلى القائمة',()=>change(section)));
  form.append(feedback);
  const draftId=row.id??crypto.randomUUID();
  form.onsubmit=async event=>{
   event.preventDefault();if(submit.disabled)return;submit.disabled=true;feedback.textContent='جارٍ الحفظ…';
   try{
-   const body={};
+   const body=creating?{published:event.submitter===submit}:{};
    for(const [key,,type] of defs){
     const input=form.elements.namedItem(key);if(type==='file')continue;
     const value=type==='checkbox'?input.checked:input.value.trim();
@@ -107,16 +141,16 @@ function editor(ctx,section,row,change,show) {
    }
    const file=form.elements.namedItem('upload')?.files[0];
    if(file){
-    if(file.size>6291456||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('اختر صورة JPEG أو PNG أو WebP حتى 6 ميغابايت.');
-    body.image_url=await ctx.upload(file);form.elements.image_url.value=body.image_url;form.elements.upload.value='';
+    feedback.textContent='جارٍ تجهيز الصورة ورفعها…';
+    body.image_url=await ctx.upload(await prepareUpload(file));form.elements.image_url.disabled=false;form.elements.image_url.value=body.image_url;form.elements.upload.value='';
    }
    if(section==='gallery'&&!body.image_url)throw Error('أضف صورة للمعرض.');
    const filter=row.id?'?id=eq.'+encodeURIComponent(row.id)+'&updated_at=eq.'+encodeURIComponent(row.updated_at):'';
    if(!row.id)body.id=draftId;
    const result=await ctx.db(section+filter,{method:row.id?'PATCH':'POST',body,headers:{Prefer:'return=representation'}});
    if(!Array.isArray(result)||result.length!==1)throw Error('لم يُحفظ التغيير. أعد فتح السجل للاطلاع على أحدث نسخة.');
-   await change(section,'تم الحفظ.');
-  }catch(error){feedback.textContent=error.message}finally{submit.disabled=false}
+   await change(section,section==='products'?(body.published?'تم نشر المنتج في المتجر.':'تم حفظ المنتج كمسودة. لن يظهر للزوار حتى تنشره.'):'تم الحفظ.');
+  }catch(error){feedback.textContent=error.message;feedback.scrollIntoView({block:"nearest"})}finally{submit.disabled=false}
  };
  show(form);
 }
